@@ -86,47 +86,47 @@ export function HomePage({ role, onNavigate, onAskAgent }: { role: Role; onNavig
   };
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-5 lg:space-y-8">
       {/* ===== 히어로 ===== */}
-      <section className="relative overflow-hidden rounded-[28px] bg-white px-12 py-12 shadow-[0_20px_60px_rgb(0_0_0/0.06),0_0_0_1px_rgb(0_0_0/0.03)]">
+      <section className="relative overflow-hidden rounded-[24px] bg-white px-5 py-6 shadow-[0_20px_60px_rgb(0_0_0/0.06),0_0_0_1px_rgb(0_0_0/0.03)] lg:rounded-[28px] lg:px-12 lg:py-12">
         <div className="pointer-events-none absolute -top-40 -left-40 size-[620px] rounded-full bg-[radial-gradient(closest-side,rgb(0_113_227/0.12),transparent)]" />
         <div className="pointer-events-none absolute -right-32 -bottom-48 size-[560px] rounded-full bg-[radial-gradient(closest-side,rgb(125_92_245/0.12),transparent)]" />
         <div className="relative grid items-center gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.85fr)]">
           <div>
-            <span className="inline-block rounded-full bg-[#e8f2fd] px-3.5 py-1.5 text-[13px] font-bold text-[#0066cc] ring-1 ring-[#b7d6f8]">
+            <span className="inline-block rounded-full bg-[#e8f2fd] px-3 py-1 text-[11.5px] font-bold text-[#0066cc] ring-1 lg:px-3.5 lg:py-1.5 lg:text-[13px] ring-[#b7d6f8]">
               AI-to-X 연계 거버넌스 플랫폼
             </span>
-            <h1 className="mt-6 text-[60px] leading-[1.08] font-extrabold tracking-[-0.04em]">
+            <h1 className="mt-4 text-[32px] leading-[1.1] font-extrabold tracking-[-0.04em] sm:text-[44px] lg:mt-6 lg:text-[60px] lg:leading-[1.08]">
               Connect every AI
               <br />
               to everything, <span className="grad-text">safely.</span>
             </h1>
-            <p className="mt-5 max-w-xl text-[18px] leading-relaxed text-[#3a3a3c]">
+            <p className="mt-3 max-w-xl text-[14.5px] leading-relaxed text-[#3a3a3c] lg:mt-5 lg:text-[18px]">
               사내 시스템을 API · MCP로 등록하고, AI Agent가 승인된 Tool만 안전하게 호출하도록. 등록부터 구독, 호출, 운영까지 한 곳에서 관리합니다.
             </p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Button onClick={() => onNavigate("catalog")} className="h-12 px-6 text-[15px]">
+            <div className="mt-5 flex flex-wrap gap-2 lg:mt-8 lg:gap-3">
+              <Button onClick={() => onNavigate("catalog")} className="h-10 px-4 text-[14px] lg:h-12 lg:px-6 lg:text-[15px]">
                 카탈로그 둘러보기 <ArrowRight />
               </Button>
               {canPublish ? (
-                <Button variant="outline" onClick={() => onNavigate("publish")} className="h-12 px-6 text-[15px]">
+                <Button variant="outline" onClick={() => onNavigate("publish")} className="h-10 px-4 text-[14px] lg:h-12 lg:px-6 lg:text-[15px]">
                   API 등록하기
                 </Button>
               ) : (
-                <Button variant="outline" onClick={() => onNavigate("systems")} className="h-12 px-6 text-[15px]" title="시스템을 등록하면 담당자가 되어 API · MCP 등록과 승인을 할 수 있습니다">
+                <Button variant="outline" onClick={() => onNavigate("systems")} className="h-10 px-4 text-[14px] lg:h-12 lg:px-6 lg:text-[15px]" title="시스템을 등록하면 담당자가 되어 API · MCP 등록과 승인을 할 수 있습니다">
                   시스템 등록하기
                 </Button>
               )}
-              <Button variant="ghost" onClick={onAskAgent} className="h-12 px-5 text-[15px]">
+              <Button variant="ghost" onClick={onAskAgent} className="h-10 px-4 text-[14px] lg:h-12 lg:px-5 lg:text-[15px]">
                 <Bot /> Agent에게 물어보기
               </Button>
             </div>
           </div>
 
-          <IsoArt className="w-full max-w-[470px] lg:-ml-10" />
+          <IsoArt className="mx-auto w-full max-w-[300px] sm:max-w-[400px] lg:mx-0 lg:-ml-10 lg:max-w-[470px]" />
         </div>
 
-        <div className="relative mt-10 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="relative mt-6 grid grid-cols-2 gap-2 lg:mt-10 lg:grid-cols-4 lg:gap-3">
           <Stat label="운영 중 API · MCP" value={live.length} sub={`API ${live.filter((a) => a.type === "API").length} · MCP ${live.filter((a) => a.type === "MCP").length}`} />
           <Stat label="AI Agent 시스템" value={agents} sub="시스템 단위로 관리" />
           <Stat label="활성 연계" value={links} sub="승인된 시스템 구독" />
@@ -135,12 +135,12 @@ export function HomePage({ role, onNavigate, onAskAgent }: { role: Role; onNavig
       </section>
 
       {/* ===== 연계 전체 프로세스 ===== */}
-      <section className="rounded-[28px] bg-white p-10 shadow-[0_20px_60px_rgb(0_0_0/0.06),0_0_0_1px_rgb(0_0_0/0.03)]">
-        <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+      <section className="rounded-[24px] bg-white p-5 shadow-[0_20px_60px_rgb(0_0_0/0.06),0_0_0_1px_rgb(0_0_0/0.03)] lg:rounded-[28px] lg:p-10">
+        <div className="mb-5 flex flex-wrap items-end justify-between gap-3 lg:mb-8 lg:gap-4">
           <div>
-            <p className="text-[14px] font-bold text-primary">How it works</p>
-            <h2 className="mt-1 text-[34px] font-extrabold tracking-[-0.035em]">연계 전체 프로세스</h2>
-            <p className="mt-1.5 text-[16px] text-muted-foreground">등록 → 구독 → 호출 → 운영. 단계를 누르면 해당 화면으로 이동합니다.</p>
+            <p className="text-[12.5px] font-bold text-primary lg:text-[14px]">How it works</p>
+            <h2 className="mt-1 text-[24px] font-extrabold tracking-[-0.035em] lg:text-[34px]">연계 전체 프로세스</h2>
+            <p className="mt-1.5 text-[14px] text-muted-foreground lg:text-[16px]">등록 → 구독 → 호출 → 운영. 단계를 누르면 해당 화면으로 이동합니다.</p>
           </div>
           <div className="flex flex-wrap gap-2 text-[12.5px]">
             <Legend color="#ff9500">프로바이더</Legend>
@@ -211,7 +211,7 @@ export function HomePage({ role, onNavigate, onAskAgent }: { role: Role; onNavig
 
       {/* ===== 바로 시작하기 ===== */}
       <section>
-        <h2 className="mb-4 text-[24px] font-extrabold tracking-[-0.03em]">{me.user.name} 님, 바로 시작하기</h2>
+        <h2 className="mb-3 text-[19px] font-extrabold tracking-[-0.03em] lg:mb-4 lg:text-[24px]">{me.user.name} 님, 바로 시작하기</h2>
         <div className="grid gap-4 md:grid-cols-3">
           {(canPublish
             ? [
@@ -248,10 +248,10 @@ export function HomePage({ role, onNavigate, onAskAgent }: { role: Role; onNavig
 
 function Stat({ label, value, sub }: { label: string; value: ReactNode; sub: string }) {
   return (
-    <div className="rounded-[20px] bg-[#f5f6f8] p-5">
-      <p className="text-[13px] text-muted-foreground">{label}</p>
-      <p className="mt-1.5 text-[34px] leading-none font-extrabold tracking-[-0.03em]">{value}</p>
-      <p className="mt-2 text-[12px] text-muted-foreground">{sub}</p>
+    <div className="rounded-[18px] bg-[#f5f6f8] p-3.5 lg:rounded-[20px] lg:p-5">
+      <p className="text-[12px] text-muted-foreground lg:text-[13px]">{label}</p>
+      <p className="mt-1 text-[24px] leading-none font-extrabold tracking-[-0.03em] lg:mt-1.5 lg:text-[34px]">{value}</p>
+      <p className="mt-1.5 text-[11px] text-muted-foreground lg:mt-2 lg:text-[12px]">{sub}</p>
     </div>
   );
 }

@@ -160,7 +160,7 @@ function StatsView() {
           <Card key={t.label}>
             <CardContent className="p-5">
               <p className="text-sm text-muted-foreground">{t.label}</p>
-              <p className="mt-2 font-display font-bold tracking-[-0.025em] text-[28px] leading-none">{t.value}</p>
+              <p className="mt-2 font-display font-bold tracking-[-0.025em] text-[22px] leading-none lg:text-[28px]">{t.value}</p>
             </CardContent>
           </Card>
         ))}

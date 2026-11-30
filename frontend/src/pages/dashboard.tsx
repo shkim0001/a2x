@@ -32,7 +32,7 @@ export function DashboardPage({ role, onNavigate }: { role: Role; onNavigate: (p
             <CardContent className="flex items-center justify-between p-5">
               <div>
                 <p className="text-sm text-muted-foreground">{label}</p>
-                <p className="mt-2 font-display text-[40px] leading-none font-bold tracking-[-0.025em]">{value}</p>
+                <p className="mt-2 font-display text-[28px] leading-none lg:text-[40px] font-bold tracking-[-0.025em]">{value}</p>
               </div>
               <span className="grid size-11 place-items-center rounded-[13px] bg-[#e5eefc] text-primary"><Icon className="size-5" /></span>
             </CardContent>

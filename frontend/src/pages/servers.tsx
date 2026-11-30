@@ -56,7 +56,7 @@ export function ServersPage({ role }: { role: Role }) {
           <Card key={t.label}>
             <CardContent className="p-5">
               <p className="text-sm text-muted-foreground">{t.label}</p>
-              <p className="mt-2 font-display text-[32px] leading-none font-bold tracking-[-0.025em]">{t.value}</p>
+              <p className="mt-2 font-display text-[24px] leading-none lg:text-[32px] font-bold tracking-[-0.025em]">{t.value}</p>
             </CardContent>
           </Card>
         ))}

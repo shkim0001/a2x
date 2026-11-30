@@ -102,8 +102,8 @@ export function LoginPage() {
           </p>
         </div>
 
-        <div className="flex flex-col justify-center p-10">
-          <h1 className="text-[28px] font-extrabold tracking-[-0.03em]">{mode === "login" ? "로그인" : "가입하기"}</h1>
+        <div className="flex flex-col justify-center p-6 sm:p-10">
+          <h1 className="text-[24px] font-extrabold sm:text-[28px] tracking-[-0.03em]">{mode === "login" ? "로그인" : "가입하기"}</h1>
           <p className="mt-1 text-[14px] text-muted-foreground">
             {mode === "login" ? "A2X 포탈 계정으로 로그인하세요." : "이메일로 바로 가입합니다. 시스템 담당자로 지정되면 담당자 메뉴가 열립니다."}
           </p>

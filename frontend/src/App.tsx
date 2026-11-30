@@ -316,10 +316,10 @@ function Portal({ me }: { me: Me }) {
         </div>
       </header>
 
-      {/* 모바일: 서랍 뒤 어두운 배경(누르면 닫힘) */}
-      {navOpen && <div className="fixed inset-0 z-40 bg-black/30 backdrop-blur-[2px] lg:hidden" onClick={() => setNavOpen(false)} />}
-
-      <div className={cn("relative z-10 flex gap-6 px-3 pt-4 pb-16 transition-[padding] duration-300 lg:px-5 lg:pt-6", agentOpen && "lg:pr-[420px]")}>
+      {/* 본문 층(z-10: 고정 배경 장식 위). 모바일 서랍이 열리면 헤더 위로 올려 서랍 · 어두운 배경이 화면 전체를 덮게 한다 */}
+      <div className={cn("relative z-10 flex gap-6 px-3 pt-4 pb-16 transition-[padding] duration-300 lg:px-5 lg:pt-6", agentOpen && "lg:pr-[420px]", navOpen && "z-50 lg:z-10")}>
+        {/* 모바일: 서랍 뒤 어두운 배경(누르면 닫힘). 같은 층 안이라 서랍(z-50)은 그 위에 선명하게 보인다 */}
+        {navOpen && <div className="fixed inset-0 z-40 bg-black/30 lg:hidden" onClick={() => setNavOpen(false)} />}
         {/* ===== 왼쪽: 하위 메뉴 + 내 할 일 (모바일은 왼쪽에서 밀려 나오는 서랍) ===== */}
         <aside
           className={cn(
