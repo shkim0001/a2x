@@ -70,7 +70,7 @@ def test_scopes(client, as_user):
     requested = client.get(f"{API}/subscriptions?scope=requested", headers=h).json()
     assert {s["client_system"]["code"] for s in requested} == {"CSBOT"}
     assert client.get(f"{API}/subscriptions?scope=all", headers=h).status_code == 403
-    assert len(client.get(f"{API}/subscriptions?scope=all", headers=as_user(ADMIN)).json()) == 17
+    assert len(client.get(f"{API}/subscriptions?scope=all", headers=as_user(ADMIN)).json()) == 18
     assert [s["asset"]["name"] for s in client.get(f"{API}/subscriptions?scope=requested&q=상담 이력", headers=h).json()] == ["상담 이력 MCP"]
 
 

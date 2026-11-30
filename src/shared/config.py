@@ -25,7 +25,7 @@ class Settings(BaseSettings):
     GOOGLE_CLIENT_SECRET: Optional[str] = None
     GOOGLE_REDIRECT_URI: str = "http://localhost:8000/api/v1/auth/google/callback"
     GOOGLE_ALLOWED_DOMAINS: list[str] = []  # 예: ["example.com"]. 비우면 모든 도메인(.env에서는 JSON 배열)
-    FRONTEND_URL: str = "http://localhost:5173/"  # 로그인 후 돌아갈 포탈 주소
+    FRONTEND_URL: str = "http://localhost:5173/portal/"  # 로그인 후 돌아갈 포탈 주소(/ 는 제안서 첫 화면)
     # 개발용 권한 스위치(오른쪽 위에서 내 역할 바꾸기). 비우면 APP_ENV=development일 때만 켜진다. 운영에서는 반드시 꺼야 한다
     DEV_ROLE_SWITCH: Optional[bool] = None
 

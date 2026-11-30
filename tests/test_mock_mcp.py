@@ -25,7 +25,7 @@ def test_tool_list_matches_agents_md():
     assert tool_names(server) == ["get_api", "get_contact", "get_mcp_server", "search_apis"]
     assert tool_names(irp) == ["get_system", "search_systems"]
     assert tool_names(dcm) == ["get_server", "search_servers"]
-    assert [r.path for r in app.routes] == ["/mcp", "/irp/mcp", "/dcm/mcp"]  # 한 프로세스, 세 엔드포인트
+    assert [r.path for r in app.routes] == ["/mcp", "/irp/mcp", "/dcm/mcp", "/golf/mcp"]  # 한 프로세스, 네 엔드포인트
 
 
 def test_irp_systems():

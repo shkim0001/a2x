@@ -161,7 +161,7 @@ function Portal({ me }: { me: Me }) {
   const logout = async () => {
     await post("/auth/logout").catch(() => undefined);
     qc.clear();
-    window.location.replace("/");
+    window.location.replace("/portal/");
   };
 
   // 개발용 권한 스위치(서버가 개발 환경에서만 켜 준다). 담당 시스템이 있어도 일반 사용자로 바꿔 쓸 수 있다

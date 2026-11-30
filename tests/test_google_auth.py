@@ -32,7 +32,7 @@ class FakeGoogle:
 def configured(monkeypatch):
     monkeypatch.setattr(settings, "GOOGLE_CLIENT_ID", "test-id.apps.googleusercontent.com")
     monkeypatch.setattr(settings, "GOOGLE_CLIENT_SECRET", "test-secret")
-    monkeypatch.setattr(settings, "FRONTEND_URL", "http://localhost:5173/")
+    monkeypatch.setattr(settings, "FRONTEND_URL", "http://localhost:5173/portal/")
 
 
 @pytest.fixture()
@@ -84,7 +84,7 @@ def test_providers(client, configured, monkeypatch):
 
 def test_new_google_user_signs_up_and_gets_session(client, flow, seeded):
     r, fake = flow({"sub": "g-new-1", "email": "New.Person@Gmail.com", "email_verified": True, "name": "새 사용자"})
-    assert r.status_code == 303 and r.headers["location"] == "http://localhost:5173/" and err_of(r) is None
+    assert r.status_code == 303 and r.headers["location"] == "http://localhost:5173/portal/" and err_of(r) is None
     assert fake.calls == [("CODE789", "VERIFIER456")]  # PKCE verifier가 쿠키를 거쳐 전달됨
     me = client.get("/api/v1/auth/me").json()  # 세션 쿠키로 로그인됨
     assert me["user"]["email"] == "new.person@gmail.com" and me["effective_role"] == "USER"

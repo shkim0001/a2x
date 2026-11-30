@@ -5,6 +5,7 @@
 - 실행 대상: 스테이지 · 운영 상태의 변환 MCP 서버
 - 권한 집행(설정으로 끌 수 있음): 호출 사용자 · 시스템 구독을 받아 '시스템 구독 승인 + 사용자 Tool 권한'을 확인
 - 원본 API 인증: A2X_UPSTREAM_TOKEN_<시스템코드> 환경변수(.env)의 Bearer 토큰
+- 직접 개발 MCP에는 권한을 확인한 호출 사용자를 X-A2X-User 헤더로 알려 준다(본인 데이터 조회 · 변경용)
 - 모든 호출은 call_logs에 남긴다(인증 정보는 가림)
 나중에 Gateway 계층(3차)으로 옮길 수 있도록 포탈 API와 분리된 모듈로 둔다.
 """
@@ -65,7 +66,16 @@ def load_upstream_tokens() -> dict[str, str]:
 
 
 def _mask(headers: dict[str, str]) -> dict[str, str]:
-    return {k: ("Bearer ****" if k.lower() == "authorization" else v) for k, v in headers.items()}
+    # 사용자 이메일은 호출 로그의 user_id로 남으므로 헤더 기록에서는 뺀다(개인정보)
+    return {k: ("Bearer ****" if k.lower() == "authorization" else v) for k, v in headers.items() if k.lower() != "x-a2x-user"}
+
+
+def upstream_headers(token: str | None, user_email: str | None = None) -> dict[str, str]:
+    """원본 MCP 서버로 보내는 헤더. 사용자는 A2X가 권한을 확인한 경우에만 넣는다."""
+    headers = {"Authorization": f"Bearer {token}"} if token else {}
+    if user_email:
+        headers["X-A2X-User"] = user_email
+    return headers
 
 
 def _log_body(resp: httpx.Response | None) -> Any:
@@ -105,8 +115,8 @@ class ConverterRuntime:
             raise ConverterError(f"A2X가 중계하는 실행 중인 MCP 서버가 아닙니다: {asset_id}")
         return a
 
-    def _upstream(self, endpoint: str, token: str | None) -> Any:
-        """원본 MCP 서버 접속 대상. 토큰이 있으면 Authorization 헤더를 붙인다."""
+    def _upstream(self, endpoint: str, token: str | None, user_email: str | None = None) -> Any:
+        """원본 MCP 서버 접속 대상. 토큰 · 확인된 호출 사용자를 헤더로 붙인다."""
         if endpoint in self.mcp_targets:
             return self.mcp_targets[endpoint]
         import httpx2
@@ -114,7 +124,7 @@ class ConverterRuntime:
 
         from src.tools.master_client import loopback
 
-        headers = {"Authorization": f"Bearer {token}"} if token else None
+        headers = upstream_headers(token, user_email) or None
         return streamable_http_client(loopback(endpoint), http_client=httpx2.AsyncClient(headers=headers, timeout=10))
 
     async def list_tools_async(self, asset_id: int) -> list[types.Tool]:
@@ -223,10 +233,12 @@ class ConverterRuntime:
 
         asset = ctx.asset
         token = self.tokens.get(asset.system.code.upper())
-        ctx.request_headers = {"Authorization": f"Bearer {token}"} if token else {}
+        # 권한 확인을 통과한 사용자만 전달한다(집행을 끄면 헤더의 이메일을 확인한 적이 없으므로 보내지 않는다)
+        user = ctx.identity.user_email.strip().lower() if ctx.user_id is not None else None
+        ctx.request_headers = upstream_headers(token, user)
         ctx.uri = asset.endpoint or ""
         try:
-            async with Client(self._upstream(asset.endpoint, token)) as c:
+            async with Client(self._upstream(asset.endpoint, token, user)) as c:
                 res = await c.call_tool(ctx.tool.name, ctx.args)
         except TimeoutError:
             mark("원본 MCP 호출", False)

@@ -21,10 +21,10 @@ def _system(db, code="SYS1", kind=SystemKind.BUSINESS):
 
 
 def test_seed_counts(seeded):
-    assert SystemRepository(seeded).count() == 13  # IRP · DCM · A2X Agent 포함
-    assert AssetRepository(seeded).count() == 17
-    assert SubscriptionRepository(seeded).count() == 17  # A2X Agent → IRP · DCM MCP 포함
-    assert ToolRequestRepository(seeded).count() == 13 + 21 * 3  # 담당자 · admin 21명에게 A2X Agent 조회 Tool 3개 일괄 승인
+    assert SystemRepository(seeded).count() == 15  # IRP · DCM · A2X Agent · GOLF · SWINGKID 포함
+    assert AssetRepository(seeded).count() == 18
+    assert SubscriptionRepository(seeded).count() == 18  # A2X Agent → IRP · DCM, SwingKid → 골프 MCP 포함
+    assert ToolRequestRepository(seeded).count() == 13 + 21 * 3 + 2  # 담당자 · admin 21명에게 A2X Agent 조회 Tool 3개 일괄 승인, 골프 조회 2개
 
 
 def test_system_managers_and_servers(seeded):
@@ -103,7 +103,7 @@ def test_converted_mcp_links_to_source(seeded):
 
 def test_catalog_filters(seeded):
     repo = AssetRepository(seeded)
-    assert len(repo.catalog(type_=AssetType.MCP)) == 8  # IRP · DCM MCP 포함
+    assert len(repo.catalog(type_=AssetType.MCP)) == 9  # IRP · DCM · 골프 MCP 포함
     assert {a.name for a in repo.catalog(status=AssetStatus.PENDING)} == {"생산 실적 API"}
     assert {a.name for a in repo.catalog(q="공급망")} == {"발주 관리 API", "공급사 정보 MCP", "수요 예측 API"}  # 부서명(공급망혁신팀) 검색
 

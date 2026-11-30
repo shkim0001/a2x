@@ -15,7 +15,7 @@
 | 웹 포탈 | 5173 | `frontend/` (React · Vite) | 사용자 화면. `/api`는 8000으로 프록시 |
 | 포탈 API | 8000 | `src.main:app` (FastAPI) | 기준정보 · 카탈로그 · 구독 · 모니터링 · A2X Agent |
 | A2X MCP 런타임 | 8100 | `src.converter.server:app` | MCP 권한 Gateway + MCP/API 중계(변환 MCP → 원본 API, 직접 개발 MCP → 원본 MCP), 호출 로그 |
-| 모의 외부 MCP | 8200 | `src.tools.mock_master.server:app` | 마스터 `/mcp` · IRP `/irp/mcp` · DCM `/dcm/mcp` (1차 개발용) |
+| 모의 외부 MCP | 8200 | `src.tools.mock_master.server:app` | 마스터 `/mcp` · IRP `/irp/mcp` · DCM `/dcm/mcp` · 골프 연습장 `/golf/mcp` (1차 개발용) |
 
 Control plane(포탈 · Agent)과 Data plane(런타임)은 프로세스가 나뉘어 있고, 3차에 런타임을 Gateway(WSO2) 계층으로 옮길 예정입니다.
 구성요소 상태는 포탈 '모니터링 › 인스턴스 모니터링'에서 봅니다.
@@ -52,7 +52,7 @@ cd frontend; npm install; cd ..
 cd frontend; npm run dev
 ```
 
-브라우저에서 http://localhost:5173 을 엽니다. 포탈 API는 시작 후 약 20초 동안 임베딩 모델을 미리 불러오며, 그 사이의 첫 컨설팅 질문은 조금 기다립니다.
+브라우저에서 http://localhost:5173 을 엽니다. 첫 화면은 제안서(`proposal/index.html`)이고, 표지의 'A2X 포탈 바로가기' 또는 http://localhost:5173/portal/ 로 포탈에 들어갑니다(Vite 개발 서버가 `/` → 제안서, `/portal/` → 포탈로 나눠 줌). 포탈 API는 시작 후 약 20초 동안 임베딩 모델을 미리 불러오며, 그 사이의 첫 컨설팅 질문은 조금 기다립니다.
 
 ### 개발용 계정
 

@@ -110,6 +110,17 @@ A2X Agent가 어떻게 동작해야 하는지 적는 기준 문서다. 무엇을
 
 한 프로세스(8200)에 세 MCP 서버: 마스터 `/mcp`, IRP `/irp/mcp`, DCM `/dcm/mcp`. IRP · DCM은 포탈에도 시스템으로 등록되어 있고 카탈로그에 MCP(운영)로 올라 있다.
 
+**GOLF**(사내 골프 연습장 예약, `/golf/mcp`, 2026-11-29) — A2X Agent가 아니라 외부 Agent(`SWINGKID`)가 A2X 중계로 부른다. 가짜 데이터, 예약은 메모리.
+
+| Tool | 입력 | 출력 | 구분 |
+|---|---|---|---|
+| `search_slots` | date_from, days(최대 14) | 시간대 · 남은 타석 | 조회 |
+| `get_my_reservations` | 없음 | 호출 사용자의 예약 | 조회 |
+| `reserve_slot` | slot_id | 예약 번호 · 시간 · 타석 | 변경 |
+| `cancel_reservation` | reservation_id | 취소 결과 | 변경 |
+
+중계는 직접 개발 MCP에 **권한을 확인한 호출 사용자**를 `X-A2X-User` 헤더로 전달한다(권한 집행을 끄면 보내지 않는다).
+
 **마스터**(API · MCP 서버 마스터, 연락처) — 확정 2026-11-25, 시스템 Tool은 IRP로 이동
 
 1차는 가짜 데이터, 실제 마스터로 바꿀 때 Tool 이름 · 입력 · 출력은 유지한다.

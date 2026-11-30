@@ -71,7 +71,7 @@ def test_cannot_remove_last_manager(client, as_user):
 def test_system_filters(client, as_user):
     h = as_user(HONG)
     assert {s["code"] for s in client.get(f"{API}/systems?mine=true", headers=h).json()} == {"WMS", "CSBOT"}
-    assert {s["code"] for s in client.get(f"{API}/systems?kind=AGENT", headers=h).json()} == {"CSBOT", "PURCH", "MKT", "PLAN", "A2X"}
+    assert {s["code"] for s in client.get(f"{API}/systems?kind=AGENT", headers=h).json()} == {"CSBOT", "PURCH", "MKT", "PLAN", "A2X", "SWINGKID"}
     assert {s["code"] for s in client.get(f"{API}/systems?q=생산", headers=h).json()} >= {"MES", "PLAN"}  # 업무 프로세스로도 찾는다
     assert {s["code"] for s in client.get(f"{API}/systems?q=mes", headers=h).json()} == {"MES"}  # 영문 약어(이름 = 코드)
 
@@ -260,7 +260,7 @@ def test_mcp_validation(client, as_user):
 def test_catalog_filters_and_counts(client, as_user):
     h = as_user(KIM)
     rows = client.get(f"{API}/assets?type=MCP", headers=h).json()
-    assert len(rows) == 8 and all(r["type"] == "MCP" for r in rows)  # IRP · DCM MCP 포함
+    assert len(rows) == 9 and all(r["type"] == "MCP" for r in rows)  # IRP · DCM · 골프 MCP 포함
     stock = next(r for r in rows if r["name"] == "재고 MCP 서버")
     assert stock["subscriber_count"] == 1 and stock["tool_count"] == 4
     assert {r["name"] for r in client.get(f"{API}/assets?q=공급망", headers=h).json()} == {"발주 관리 API", "공급사 정보 MCP", "수요 예측 API"}

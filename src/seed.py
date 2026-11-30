@@ -8,6 +8,7 @@
 import argparse
 from datetime import datetime, timezone
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from src.auth.models import Role, User
@@ -286,15 +287,74 @@ def seed(db: Session) -> dict[str, int]:
     ])
     db.flush()
 
-    return {"users": len(users), "systems": len(systems), "assets": len(assets), "subscriptions": len(subs), "tool_requests": len(TOOL_REQUESTS), "docs": len(DOCS)}
+    add_golf(db)  # 맨 뒤에 넣어 기존 시스템 · 자산 · 구독 ID를 바꾸지 않는다
+
+    return {"users": len(users), "systems": len(systems) + 2, "assets": len(assets) + 1, "subscriptions": len(subs) + 1,
+            "tool_requests": len(TOOL_REQUESTS) + len(GOLF_APPROVED_TOOLS), "docs": len(DOCS)}
+
+
+# ---------- 사내 골프 연습장(모의) + 골프 코치 Agent(SwingKid) ----------
+
+GOLF_ASSET_NAME = "골프 연습장 예약 MCP"
+GOLF_DEMO_USER = "lee@example.com"  # 담당 시스템이 없는 일반 사용자
+GOLF_APPROVED_TOOLS = ["search_slots", "get_my_reservations"]  # 예약 · 취소는 신청 · 승인 흐름 시연용으로 비워 둔다
+
+
+def add_golf(db: Session) -> bool:
+    """골프 연습장 MCP와 SwingKid 연계를 추가한다(기존 데이터는 그대로). 이미 있으면 아무것도 하지 않는다."""
+    if db.scalars(select(System).where(System.code.in_(["GOLF", "SWINGKID"]))).first():
+        return False
+    user = {u.email: u for u in db.scalars(select(User))}
+    golf_manager, coach_manager, demo = user["han.hr@example.com"], user["kim.seonghwan@example.com"], user[GOLF_DEMO_USER]
+    host = Server(hostname="golf-mcp01", ip="10.10.16.31", port=9000, role="MCP", env=P)
+    golf = System(code="GOLF", name="GOLF", kind=B, process="인사", dept="복지운영팀", url="http://localhost:8200/golf",
+                  data_level=DataLevel.INTERNAL, description="사내 골프 연습장 타석 예약(모의)")
+    golf.managers, golf.servers = [SystemManager(user=golf_manager)], [host]
+    coach = System(code="SWINGKID", name="SWINGKID", kind=A, process="인사", dept="복지운영팀", url="http://localhost:8000",
+                   data_level=DataLevel.INTERNAL, description="골프 입문 자세 코치 Agent")
+    coach.managers = [SystemManager(user=coach_manager)]
+    db.add_all([golf, coach])
+    db.flush()
+
+    asset = Asset(
+        system=golf, type=AssetType.MCP, source=AssetSource.MCP_DIRECT, status=LIVE, name=GOLF_ASSET_NAME,
+        description="연습장 빈 타석 조회 · 내 예약 · 예약 · 취소(모의)", icon_kind=IconKind.PRESET, icon_name="building", icon_color=MCP_VIOLET,
+        business_category="인사", business_name="골프 연습장 예약", auth_type="OAuth2 Client Credentials", created_by_id=golf_manager.id,
+        endpoint="http://localhost:8200/golf/mcp", host_server=host, transport=McpTransport.STREAMABLE_HTTP,
+    )
+    asset.tools = [McpTool(name=n, description=d, kind=k) for n, d, k in (
+        ("search_slots", "예약 가능한 시간대와 남은 타석 조회", R), ("get_my_reservations", "내 예약 조회", R),
+        ("reserve_slot", "타석 예약", W), ("cancel_reservation", "내 예약 취소", W))]
+    db.add(asset)
+    db.flush()
+
+    day = _day("2026-11-29")
+    sub = SystemSubscription(client_system=coach, asset=asset, purpose="연습 플랜에 맞춘 연습장 예약", requested_by_id=coach_manager.id,
+                             status=AP, created_at=day, decided_by_id=golf_manager.id, decided_at=day)
+    db.add(sub)
+    db.flush()
+    db.add_all([ToolRequest(subscription=sub, tool=t, user=demo, purpose="연습장 예약 현황 확인", status=AP,
+                            created_at=day, decided_by_id=golf_manager.id, decided_at=day)
+                for t in asset.tools if t.name in GOLF_APPROVED_TOOLS])
+    db.flush()
+    return True
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="A2X 샘플 데이터 시드")
     parser.add_argument("--reset", action="store_true", help="모든 행을 지우고 다시 넣는다")
+    parser.add_argument("--golf", action="store_true", help="기존 DB에 골프 연습장 MCP · SwingKid 연계만 추가한다")
     args = parser.parse_args()
 
     with SessionLocal() as db:
+        if args.golf:
+            added = add_golf(db)
+            db.commit()
+            found = db.scalars(select(SystemSubscription).join(SystemSubscription.asset).where(Asset.name == GOLF_ASSET_NAME)).first()
+            print("골프 연계를 추가했습니다." if added else "골프 연계가 이미 있습니다.")
+            if found:
+                print(f"자산 ID {found.asset_id}, 시스템 구독 ID {found.id}, 시연 사용자 {GOLF_DEMO_USER}")
+            return
         if args.reset:
             reset(db)
         elif db.query(System).first():

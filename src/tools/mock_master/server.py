@@ -1,8 +1,9 @@
-"""모의 외부 시스템 MCP 서버 (공식 mcp SDK). 한 프로세스에서 세 MCP 서버를 띄운다.
+"""모의 외부 시스템 MCP 서버 (공식 mcp SDK). 한 프로세스에서 네 MCP 서버를 띄운다.
 
 - 마스터(API · MCP 서버 마스터, 담당자 연락처): http://localhost:8200/mcp
 - IRP(전사 IT 자원 · 시스템 마스터):           http://localhost:8200/irp/mcp
 - DCM(데이터센터 서버 자산):                    http://localhost:8200/dcm/mcp
+- GOLF(사내 골프 연습장 예약, golf.py):          http://localhost:8200/golf/mcp
 Tool 목록은 AGENTS.md 4.2. 1차는 가짜 데이터(data.py), 실제 시스템으로 바꿀 때 Tool 이름 · 입력 · 출력은 유지한다.
 
 실행(저장소 루트에서): .venv\\Scripts\\python.exe -m uvicorn src.tools.mock_master.server:app --port 8200
@@ -20,6 +21,7 @@ from mcp.types import ToolAnnotations
 from starlette.applications import Starlette
 
 from src.tools.mock_master import data
+from src.tools.mock_master.golf import golf
 
 READ_ONLY = ToolAnnotations(readOnlyHint=True)
 
@@ -117,7 +119,7 @@ def get_server(hostname: str) -> dict[str, Any]:
 _SECURITY = TransportSecuritySettings(enable_dns_rebinding_protection=False)  # 개발용: 로컬 접속만 받는다(배포 시 allowed_hosts 지정)
 _SUBAPPS = [
     m.streamable_http_app(streamable_http_path=path, stateless_http=True, json_response=True, transport_security=_SECURITY)
-    for m, path in ((server, "/mcp"), (irp, "/irp/mcp"), (dcm, "/dcm/mcp"))
+    for m, path in ((server, "/mcp"), (irp, "/irp/mcp"), (dcm, "/dcm/mcp"), (golf, "/golf/mcp"))
 ]
 
 
