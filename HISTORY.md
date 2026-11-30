@@ -259,6 +259,10 @@
 
 1. **제안서를 서비스 첫 화면으로, 포탈 바로가기 버튼** — 사용자 요청. 제안서 표지 '발표 시작하기' 옆에 'A2X 포탈 바로가기'(`/portal/`) 추가. Vite 개발 서버 미들웨어(`frontend/vite.config.ts`)로 `/` → `proposal/index.html`(파비콘은 `/proposal/`, 스티커는 `/stickers/`), `/portal/` → React 포탈. 로그아웃 이동 · `FRONTEND_URL` 기본값(Google 로그인 후 복귀)을 `/portal/`로 변경, start.bat 안내 갱신.
 2. **Cloudflare 배포 빈 화면 원인 · 정적 빌드 구성** — 배포본이 빌드 전 `frontend/index.html`(`/src/main.tsx`)이라 빈 화면. 빌드에도 `/` 제안서 · `/portal/` 포탈이 되게 Vite 플러그인 `closeBundle` 추가, `frontend/wrangler.jsonc`(이름 a2x, `dist`만 올림) 추가. 포탈 API(FastAPI)는 배포되지 않아 포탈 로그인은 동작하지 않음.
+3. **Cloudflare Git 자동 빌드 설정 안내** — Root directory `frontend`, Build `npm ci && npm run build`, Deploy `npx wrangler deploy`. wrangler 최신판이 Node 22.12 이상을 요구해 빌드 변수 `NODE_VERSION`은 `22`(로컬 20.15와 다름).
+4. **모니터링 샘플 로그를 11/28 밤부터** — 사용자 요청. 생성기에 `start` 옵션 추가(`SAMPLE_START` = 2026-11-28 21:00 KST, 시드 · 기본 실행이 사용, CLI `--start` · `--days`). 시작 전인 시연 사건(504 집중 · 429 반복)은 시작 다음 날(11/29)로 옮김. DB 샘플 로그 다시 생성(382건), 컨버터 실제 로그(`CV-`) 55건은 유지. 테스트 추가.
+5. **테스트 공개: cloudflared 빠른 터널** — Cloudflare 정적 배포에는 포탈 API가 없어 '백엔드에 연결할 수 없습니다'. 사용자 결정(테스트용이라 권한 스위치 · 시드 비밀번호 그대로 공개 허용): 로컬 5173을 `cloudflared tunnel --url http://localhost:5173`로 공개, `vite.config.ts`에 `allowedHosts: [".trycloudflare.com"]`. 주소는 실행마다 바뀌고 Google 로그인은 리디렉션 주소가 달라 안 됨.
+6. **다른 PC에서도 전부 동작하게: 8100 터널 추가** — 사용자 요청. 런타임 8100도 빠른 터널로 공개, `.env`에 `CONVERTER_PUBLIC_URL`(터널 주소, 테스트 끝나면 삭제) 추가 후 포탈 API 재로드. 변환 시 DB에 저장되는 MCP 엔드포인트(자산 6번)를 터널 주소로 변경(변경 전 DB는 scratchpad에 백업). 터널을 다시 열면 주소가 바뀌어 `.env` · 엔드포인트도 다시 바꿔야 함.
 
 ### 남은 결정
 - 시연 연결 방식: SwingKid(외부 주소)에서 로컬 A2X 런타임(8100)에 접속할 방법. 터널 등으로 공개하면 `X-A2X-User`를 인증 없이 믿는 현재 구조라 인증 보강이 먼저 필요
@@ -280,6 +284,9 @@
 - 사용내역 보관 기간과 요청 · 응답 본문 저장 여부 (개인정보 · 용량)
 - 업무 프로세스 분류 체계 확정 (현재 샘플 9개)
 - 포탈 기능 목록 재정리 (샘플 페이지 기준으로 논의 중)
+- 고정 주소 필요 여부(도메인 + 이름 있는 터널이면 주소 고정 · Google 로그인 가능)
 - 공개 배포에서 포탈 백엔드(FastAPI · MCP 런타임)를 어디에 띄울지(현재 Cloudflare에는 정적 화면만)
 - 라우터 라이브러리 도입 여부 (예: React Router / TanStack Router)
 - SERVICE.md의 [작성 필요] 항목(대상 인원, 현재 방식, 규모, 성공 기준 수치)과 (제안) 항목 확정
+7. **start.bat에 터널 · Google 로그인 연동** — 사용자 요청. `start.bat`이 8200 · 8100을 띄운 뒤 cloudflared 빠른 터널(8100 · 5173)을 열고 로그에서 주소를 읽어 포탈 API 환경변수로 넘김(`CONVERTER_PUBLIC_URL`, `FRONTEND_URL`=웹/portal/, `GOOGLE_REDIRECT_URI`=웹/api/v1/auth/google/callback, Vite 프록시 경유라 같은 출처 쿠키). `src/converter/endpoints.py`(변환 MCP 엔드포인트를 현재 런타임 주소로 맞춤)를 실행해 DB 동기화. `local` 옵션은 터널 없이 localhost로 되돌림. `stop.bat`은 cloudflared도 종료. `.env`의 임시 `CONVERTER_PUBLIC_URL` 줄은 제거. Google 로그인은 매 실행마다 새 리디렉션 주소를 Google Console에 등록해야 함(빠른 터널 주소가 바뀜).
+8. **고정 주소 a2x.madkeroro.workers.dev로 전부 동작** — 사용자 요청. 워커 스크립트 `frontend/worker/index.js`(`/api/*` → `API_ORIGIN`, `/mcp/*` · `/health` → `RUNTIME_ORIGIN`, 그 밖 정적 파일, redirect manual로 쿠키 · 303 전달) + `wrangler.jsonc`에 `main` · `run_worker_first`. `scripts/cf_worker_origins.py`가 Cloudflare API로 워커 비밀 값을 갱신(.env `CF_API_TOKEN` · `CF_ACCOUNT_ID`), `start.bat`은 성공하면 `CONVERTER_PUBLIC_URL` · `FRONTEND_URL` · `GOOGLE_REDIRECT_URI`를 고정 주소로, 없으면 빠른 터널 주소로. 터널은 5173 · 8100 두 개 그대로(5173 경유로 Vite가 /api를 8001로).

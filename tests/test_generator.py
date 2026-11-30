@@ -64,3 +64,15 @@ def test_clear_keeps_converter_logs(seeded):
     seeded.flush()
     clear(seeded)
     assert [r.tx_id for r in logs(seeded)] == ["CV-real"]
+
+
+def test_start_time_limits_range_and_moves_incidents(seeded):
+    """시작 시각(11/28 21시)부터만 만들고, 시작 전인 사건(이틀 전 504)은 다음 날로 옮긴다."""
+    start = datetime(2026, 11, 28, 21, 0, tzinfo=KST)
+    now = datetime(2026, 11, 30, 21, 0, tzinfo=KST)
+    generate(seeded, start=start, now=now)
+    rows = logs(seeded)
+    assert rows
+    assert all(start <= r.started_at.replace(tzinfo=timezone.utc) <= now for r in rows)
+    on_29 = [r for r in rows if r.started_at.replace(tzinfo=timezone.utc).astimezone(KST).date().day == 29]
+    assert sum(r.return_code == "504" for r in on_29) >= 10 and sum(r.return_code == "429" for r in on_29) == 12

@@ -363,9 +363,9 @@ def main() -> None:
         counts = seed(db)
         db.commit()
         # 모니터링 샘플 호출 로그(테스트의 seed()에는 넣지 않음: 건수가 많음)
-        from src.monitoring.generator import generate
+        from src.monitoring.generator import SAMPLE_START, generate
 
-        calls = generate(db)
+        calls = generate(db, start=SAMPLE_START)
         db.commit()
         # 컨설팅 문서 색인(임베딩 모델을 읽는다. 실패해도 시드는 끝내고 문서 상태에 남긴다)
         from src.knowledge.store import get_store

@@ -1,13 +1,18 @@
-// Cloudflare Workers 정적 배포 설정: 빌드 결과(dist)만 올린다.
-// 배포: npm run build && npx wrangler deploy  (frontend 폴더에서)
-//   /         → 제안서(dist/index.html)
-//   /portal/  → 포탈(dist/portal/index.html)
+// Cloudflare Workers 배포 설정 (Git push 시 자동 빌드: Root directory frontend, Build npm ci && npm run build, Deploy npx wrangler deploy)
+//   /                 → 제안서(dist/index.html)
+//   /portal/          → 포탈(dist/portal/index.html)
+//   /api/*            → 워커가 PC의 포탈 API 터널로 중계 (worker/index.js)
+//   /mcp/*, /health   → 워커가 PC의 MCP 런타임 터널로 중계
+// 터널 주소는 비밀 값 API_ORIGIN · RUNTIME_ORIGIN (start.bat이 실행마다 갱신)
 {
   "name": "a2x",
+  "main": "./worker/index.js",
   "compatibility_date": "2026-11-30",
   "assets": {
     "directory": "./dist",
+    "binding": "ASSETS",
     "html_handling": "auto-trailing-slash",
-    "not_found_handling": "404-page"
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/api/*", "/mcp/*", "/health"]
   }
 }

@@ -72,6 +72,8 @@ export default defineConfig({
   },
   server: {
     port: 5173,
+    // 테스트 공개용: cloudflared 빠른 터널(https://*.trycloudflare.com)로 들어오는 요청 허용
+    allowedHosts: [".trycloudflare.com"],
     // 개발 중에는 /api 요청을 FastAPI(기본 8000)로 넘겨 CORS 없이 호출한다.
     // 포트가 다르면 API_PROXY_TARGET 환경변수로 바꾼다(예: http://localhost:8001).
     proxy: { "/api": process.env.API_PROXY_TARGET ?? "http://localhost:8000" },

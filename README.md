@@ -52,7 +52,11 @@ cd frontend; npm install; cd ..
 cd frontend; npm run dev
 ```
 
-브라우저에서 http://localhost:5173 을 엽니다. 첫 화면은 제안서(`proposal/index.html`)이고, 표지의 'A2X 포탈 바로가기' 또는 http://localhost:5173/portal/ 로 포탈에 들어갑니다(Vite 개발 서버가 `/` → 제안서, `/portal/` → 포탈로 나눠 줌). 포탈 API는 시작 후 약 20초 동안 임베딩 모델을 미리 불러오며, 그 사이의 첫 컨설팅 질문은 조금 기다립니다.
+브라우저에서 http://localhost:5173 을 엽니다. 첫 화면은 제안서(`proposal/index.html`)이고, 표지의 'A2X 포탈 바로가기' 또는 http://localhost:5173/portal/ 로 포탈에 들어갑니다(Vite 개발 서버가 `/` → 제안서, `/portal/` → 포탈로 나눠 줌).
+
+한 번에 띄우기: 루트의 `start.bat`(끄기: `stop.bat`). 기본으로 cloudflared 빠른 터널 두 개(5173 화면 · 8100 MCP 런타임)를 열어 다른 PC에서도 쓸 수 있게 하고, 터널 주소를 포탈 API에 넘깁니다(`CONVERTER_PUBLIC_URL` · `FRONTEND_URL` · `GOOGLE_REDIRECT_URI`, DB의 변환 MCP 엔드포인트도 맞춤). 터널 주소는 실행할 때마다 바뀌므로, Google 로그인을 쓰려면 창에 표시되는 리디렉션 주소를 Google Cloud Console의 '승인된 리디렉션 URI'에 추가합니다. 로컬만: `start.bat local`, 브라우저 안 열기: `nobrowser`.
+
+고정 주소(https://a2x.madkeroro.workers.dev): `.env`에 `CF_API_TOKEN`(Cloudflare API 토큰, 권한 Account › Workers Scripts › Edit) · `CF_ACCOUNT_ID`를 넣으면 `start.bat`이 터널을 연 뒤 워커 비밀 값(`API_ORIGIN` · `RUNTIME_ORIGIN`)을 바꿔, 워커가 `/api/*`는 웹 터널(→ Vite → 포탈 API), `/mcp/*` · `/health`는 런타임 터널로 중계합니다(`frontend/worker/index.js`, `scripts/cf_worker_origins.py`). 이때 Google 리디렉션 주소는 `https://a2x.madkeroro.workers.dev/api/v1/auth/google/callback` 하나로 고정됩니다. 워커 화면은 Git push 때 Cloudflare가 빌드한 것입니다. 포탈 API는 시작 후 약 20초 동안 임베딩 모델을 미리 불러오며, 그 사이의 첫 컨설팅 질문은 조금 기다립니다.
 
 ### 개발용 계정
 
