@@ -3,7 +3,7 @@ import { ArrowUpRight, Bot, Check, Copy, FileText, GitBranch, Loader2, Send, Shi
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { agentChat, type AgentRoute, type ChatResponse, type ChatTurn, type FormSuggestion } from "@/lib/api";
+import { agentChatStream, type AgentRoute, type ChatResponse, type ChatTurn, type FormSuggestion, type TraceStep } from "@/lib/api";
 import { useAgentBridge, type AgentFocus } from "@/lib/agent-bridge";
 import { AgentFlow } from "@/components/agent-flow";
 import { cn } from "@/lib/utils";
@@ -19,7 +19,22 @@ const FORM_LABEL = { api: "API 등록", mcp: "MCP 등록", subscription: "시스
 const HISTORY_TURNS = 6;
 const EXAMPLES = ["조회 위주 Agent 연계는 어떤 방식이 좋아요?", "재고 이력 API 등록 채워줘", "고객 정보 MCP 호출 python 코드 예시", "어제 오류 원인 정리해줘"];
 
-type Msg = { role: "user"; text: string } | { role: "agent"; text: string; res?: ChatResponse; error?: boolean };
+// live: 스트리밍 중 받은 처리 단계와 고른 Agent(끝나면 res로 바뀐다)
+type AgentMsg = { role: "agent"; text: string; res?: ChatResponse; error?: boolean; live?: { steps: TraceStep[]; route?: AgentRoute } };
+type Msg = { role: "user"; text: string } | AgentMsg;
+
+// 처리 중 표시: 마지막 단계를 사용자 말로
+function liveStatus(steps: TraceStep[], route?: AgentRoute): string {
+  const last = steps[steps.length - 1];
+  if (!last) return "요청을 보내는 중…";
+  if (last.dst === "llm" || last.src === "llm") return last.label === "의도 판단" ? "질문 의도를 파악하는 중…" : "답변을 작성하는 중…";
+  if (last.dst === "rag") return "문서에서 근거를 찾는 중…";
+  if (last.dst.startsWith("mcp")) return "외부 시스템 정보를 읽는 중…";
+  if (last.dst === "portal") return "포탈 정보를 조회하는 중…";
+  if (last.dst === "supervisor") return "질문 의도를 파악하는 중…";
+  if (route && route !== "guard") return `${ROUTE_LABEL[route]} Agent가 처리하는 중…`;
+  return "처리하는 중…";
+}
 
 // ---------- 답변 표시: 굵게 · 목록 · 코드 블록만 (마크다운 라이브러리 없이) ----------
 
@@ -130,14 +145,24 @@ export function AgentPanel({
   // 실행 흐름 패널: 켜 두면 가장 최근 답변을 따라가고, 답변의 '흐름 보기'로 특정 답변을 고를 수 있다
   const [flowOn, setFlowOn] = useState(true);
   const [flowFor, setFlowFor] = useState<number | null>(null);
-  const flowIdx = flowFor ?? msgs.reduce((last, m, i) => (m.role === "agent" && m.res ? i : last), -1);
+  // 처리 중인 답변은 받는 대로 쌓인 단계(live)로, 끝난 답변은 최종 결과(res)로 흐름을 그린다
+  const flowIdx = flowFor ?? msgs.reduce((last, m, i) => (m.role === "agent" && (m.res || m.live) ? i : last), -1);
   const flowMsg = flowIdx >= 0 ? msgs[flowIdx] : undefined;
-  const flowRes = flowMsg && flowMsg.role === "agent" ? flowMsg.res : undefined;
+  const flowAgent = flowMsg && flowMsg.role === "agent" ? flowMsg : undefined;
+  const flowSteps = flowAgent?.res?.trace ?? flowAgent?.live?.steps ?? [];
+  const flowRoute = flowAgent?.res?.route ?? flowAgent?.live?.route;
   const flowQuestion = flowIdx > 0 && msgs[flowIdx - 1].role === "user" ? msgs[flowIdx - 1].text : undefined;
 
   useEffect(() => {
     bottom.current?.scrollIntoView({ behavior: "smooth" }); // 반환값(Promise일 수 있음)을 정리 함수로 넘기지 않는다
   }, [msgs, busy]);
+
+  // 마지막 메시지(처리 중인 Agent 답변)만 바꾼다
+  const updateLast = (fn: (m: AgentMsg) => AgentMsg) =>
+    setMsgs((ms) => {
+      const last = ms[ms.length - 1];
+      return last?.role === "agent" ? [...ms.slice(0, -1), fn(last)] : ms;
+    });
 
   const send = async (raw: string) => {
     const text = raw.trim();
@@ -147,15 +172,23 @@ export function AgentPanel({
       .slice(1)
       .slice(-HISTORY_TURNS)
       .map((m) => ({ role: m.role === "user" ? "user" : "assistant", content: m.text.slice(0, 2000) }));
-    setMsgs((m) => [...m, { role: "user", text }]);
+    setMsgs((m) => [...m, { role: "user", text }, { role: "agent", text: "", live: { steps: [] } }]);
     setInput("");
     setBusy(true);
+    setFlowFor(null); // 새 답변의 흐름을 따라간다
     try {
-      const res = await agentChat(text, { page, ...focus }, history);
-      setMsgs((m) => [...m, { role: "agent", text: res.answer, res }]);
-      setFlowFor(null); // 새 답변의 흐름을 따라간다
+      const res = await agentChatStream(text, { page, ...focus }, history, {
+        onStep: (s) =>
+          updateLast((m) => {
+            const steps = [...(m.live?.steps ?? []), s];
+            const route = s.src === "supervisor" && s.dst.startsWith("agent:") ? (s.dst.slice(6) as AgentRoute) : m.live?.route;
+            return { ...m, live: { steps, route } };
+          }),
+        onAnswer: (answer) => updateLast((m) => ({ ...m, text: answer })),
+      });
+      updateLast(() => ({ role: "agent", text: res.answer, res }));
     } catch (e) {
-      setMsgs((m) => [...m, { role: "agent", text: `요청을 처리하지 못했습니다: ${(e as Error).message}`, error: true }]);
+      updateLast(() => ({ role: "agent", text: `요청을 처리하지 못했습니다: ${(e as Error).message}`, error: true }));
     } finally {
       setBusy(false);
     }
@@ -176,8 +209,8 @@ export function AgentPanel({
 
   return (
     <>
-    {flowOn && flowRes && flowRes.trace?.length > 0 && (
-      <AgentFlow key={flowIdx} steps={flowRes.trace} route={flowRes.route} question={flowQuestion} onClose={() => setFlowOn(false)} />
+    {flowOn && flowSteps.length > 0 && (
+      <AgentFlow key={flowIdx} steps={flowSteps} route={flowRoute} question={flowQuestion} onClose={() => setFlowOn(false)} />
     )}
     <aside className="page-in fixed top-[100px] right-5 bottom-5 z-40 flex w-[390px] flex-col overflow-hidden rounded-[22px] bg-white/85 shadow-[0_24px_70px_rgb(0_0_0/0.14),0_0_0_1px_rgb(0_0_0/0.05)] backdrop-blur-xl">
       <div className="flex h-16 shrink-0 items-center justify-between bg-gradient-to-r from-[#2f6bff] via-[#7d5cf5] to-[#bf5af2] px-5 text-white">
@@ -217,8 +250,16 @@ export function AgentPanel({
                   {m.res.route !== "guard" && " Agent"}
                 </Badge>
               )}
+              {!m.res && m.live?.route && m.live.route !== "guard" && (
+                <Badge variant="violet">→ {ROUTE_LABEL[m.live.route]} Agent</Badge>
+              )}
               <div className={cn("w-full max-w-[94%] rounded-[18px] rounded-bl-md px-3.5 py-2.5 text-[14px]", m.error ? "bg-[#fdecee] text-[#d70015]" : "bg-[#f0f0f2]")}>
-                <Answer text={m.text} />
+                {m.text && <Answer text={m.text} />}
+                {m.live && !m.res && (
+                  <p className={cn("flex items-center gap-1.5 text-[12.5px] text-muted-foreground", m.text && "mt-1.5")}>
+                    <Loader2 className="size-3.5 animate-spin" /> {liveStatus(m.live.steps, m.live.route)}
+                  </p>
+                )}
                 {m.res?.form_suggestion && <SuggestionCard s={m.res.form_suggestion} onApply={() => onApply(m.res!.form_suggestion!)} />}
                 {!!m.res?.sources.filter((s) => s.doc).length && (
                   <div className="mt-2 space-y-0.5 border-t border-black/[0.06] pt-2">
@@ -275,11 +316,6 @@ export function AgentPanel({
                 {q}
               </button>
             ))}
-          </div>
-        )}
-        {busy && (
-          <div className="flex items-center gap-2 text-[13px] text-muted-foreground">
-            <Loader2 className="size-4 animate-spin" /> 답변을 만드는 중…
           </div>
         )}
         <div ref={bottom} />

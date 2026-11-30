@@ -1,4 +1,4 @@
-"""A2X Agent 그래프 (LangGraph): pre_guard → supervisor(규칙 라우팅) → 업무 Agent 하나 → post_guard.
+"""A2X Agent 그래프 (LangGraph): pre_guard → supervisor(LLM 의도 판단 + 규칙 안전장치) → 업무 Agent 하나 → post_guard.
 
 의존성(포탈 Tool · LLM · 벡터 저장소 · 마스터 MCP)은 요청마다 config["configurable"]["deps"]로 넘긴다.
 그래프는 한 번만 컴파일한다. 대화 기록은 서버에 저장하지 않는다(체크포인터 없음).
@@ -66,11 +66,18 @@ def pre_guard(state: AgentState) -> dict[str, Any]:
     return out
 
 
-def route_node(state: AgentState) -> dict[str, Any]:
+async def route_node(state: AgentState, config: RunnableConfig) -> dict[str, Any]:
     trace.step("supervisor", "검사 통과 → 라우팅", src="guard")
-    d = supervisor.route(state["message"], page=state.get("page"), transaction_id=state.get("transaction_id"))
-    trace.step(f"agent:{d.route}", f"{d.label} Agent에 위임", f"규칙 {d.rule}", src="supervisor")
-    return {"route": d.route, "rule": d.rule, "message": d.message or state["message"]}
+    with trace.acting("supervisor"):  # 의도 판단 LLM 호출의 출발점
+        d = await supervisor.decide(state["message"], page=state.get("page"), transaction_id=state.get("transaction_id"),
+                                    history=state.get("history"), llm=_deps(config).llm, asset_id=state.get("asset_id"))
+    question = d.message or state["message"]
+    detail = f"판단 {d.rule}"
+    if question != state["message"].strip():  # 이어지는 질문을 완전한 문장으로 다시 쓴 경우(가린 앞부분만 기록)
+        preview, _ = guard.mask_text(question[:50])
+        detail += f" · 질문 \"{preview}{'…' if len(question) > 50 else ''}\""
+    trace.step(f"agent:{d.route}", f"{d.label} Agent에 위임", detail, src="supervisor")
+    return {"route": d.route, "rule": d.rule, "message": question}
 
 
 async def consult_node(state: AgentState, config: RunnableConfig) -> dict[str, Any]:

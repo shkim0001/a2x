@@ -21,7 +21,7 @@ A2X Agent가 어떻게 동작해야 하는지 적는 기준 문서다. 무엇을
 ```
 사용자 메시지 + 화면 문맥(현재 메뉴, 선택한 자산)
         │
-   [Supervisor]  ← 규칙 기반 라우팅 (Python 코드, LLM 사용 안 함)
+   [Supervisor]  ← LLM 의도 판단(대화 문맥 포함) + 규칙 안전장치(Python 코드)
         │
    ┌────┼──────────┬───────────┐
  컨설팅  프로세스 자동화  개발 지원   오류 조치      (업무 Agent 노드)
@@ -36,7 +36,17 @@ A2X Agent가 어떻게 동작해야 하는지 적는 기준 문서다. 무엇을
 - 상태(AgentState): 메시지, 사용자(id · 역할 · 담당 시스템), 화면 문맥, 라우팅 결과와 근거, 업무 Agent 결과.
 - 업무 Agent 안의 순서도 코드가 정한다(검색 → 판정 → 필요하면 LLM으로 문장 작성). Agent가 스스로 Tool을 골라 반복 호출하는 자율 루프는 1차에 두지 않는다.
 
-### 2.1 Supervisor 라우팅 규칙
+### 2.1 Supervisor 라우팅 (LLM 의도 판단 + 규칙 안전장치)
+
+결정 순서(`supervisor.decide`, 결과의 `rule`에 판단 근거를 남긴다):
+
+1. **명시 지정 · 트랜잭션 문맥은 규칙으로 바로 결정**: `/명령`, 사용내역 화면에서 선택한 트랜잭션(아래 규칙 1 · 2의 트랜잭션 규칙).
+2. **LLM 의도 판단**(`agents/intent.py`, 프롬프트 `agents/prompts.py`): 최근 대화 6턴 · 화면 문맥 · 질문을 넣고 구조화 출력으로 `route`(4개 중 하나) · `confidence`(high/medium/low) · `standalone_question` · `reason`을 받는다. 값 검증은 코드가 한다. high · medium이면 채택(`llm:intent(high)`).
+   - **멀티턴**: 이어지는 질문("그거", "아까 그 시스템", "그럼 코드로")은 LLM이 앞 대화의 대상을 채운 완전한 문장(`standalone_question`)으로 다시 쓰고, 업무 Agent는 이 문장을 받는다. 대화 기록이 없으면 원문을 그대로 넘긴다.
+3. **규칙 안전장치**: LLM이 없거나(키 없음 · `AGENT_LLM_ROUTING=false`) 실패하면 아래 규칙(`fallback:<규칙>`), 확신도 low면 다시 쓴 질문으로 규칙 판정(`llm-low:<규칙>`).
+4. 모델은 설정의 기본 모델(가장 저렴한 `claude-haiku-5-5`), 실패 시 대체 모델. 의도 판단 호출도 실행 흐름(trace)에 `supervisor → llm`으로 남는다.
+
+아래는 규칙 라우팅(`supervisor.route`, LLM 없이 결정적)이다.
 
 우선순위 순서로 첫 번째 일치를 쓴다. 결과에는 일치한 규칙 이름을 남긴다(재현성).
 
@@ -50,7 +60,7 @@ A2X Agent가 어떻게 동작해야 하는지 적는 기준 문서다. 무엇을
    - **가이드 질문 보정**: 키워드 결과가 프로세스 자동화인데 '어떻게 · 방법 · 절차 · 어디서 · 하려면 · 뭘 해야' 같은 방법 질문이고 '채워 · 해줘 · 대신' 같은 요청 표현이 없으면 컨설팅으로 보낸다(규칙 `howto:guide`). 예: "시스템 등록을 어떻게 하는거야?" → 컨설팅(포탈 사용 가이드 근거 + 화면 열기 버튼), "QMS 시스템 등록 채워줘" → 자동화. 오류 키워드가 이기면 그대로 오류 조치("Tool 호출이 거부됐는데 어떻게 해야 돼?").
 4. **동점 · 불일치**: 컨설팅(문서 근거 답변)으로 보내되, 근거가 없으면 "어떤 일을 도와드릴까요?"와 업무 선택지를 돌려준다.
 
-라우팅 정확도는 `tests/agent_queries.json`의 문장 묶음으로 측정한다(목표 90% 이상).
+라우팅 정확도는 `tests/agent_queries.json`의 문장 묶음으로 측정한다(목표 90% 이상). 규칙만: `routing` · `context`(단위 테스트). LLM: `routing` + 규칙이 틀리는 `llm_routing` + 대화형 `multiturn`을 `tests/test_routing_eval.py`(실제 API, `A2X_REAL_LLM=1`)로 규칙과 비교한다(2026-11-30 측정, 44문장: 규칙 93% → LLM 100%).
 
 ## 3. 업무 Agent 상세
 
@@ -153,7 +163,7 @@ A2X Agent가 어떻게 동작해야 하는지 적는 기준 문서다. 무엇을
 | 규칙 (SERVICE.md 4절) | 적용 지점 |
 |---|---|
 | 1. 등록 · 구독을 스스로 제출하지 않는다 | Agent에 쓰기 Tool을 주지 않는다. 자동 채움은 제안 값만 반환 |
-| 2. 라우팅 · 권한 · 규칙 판정은 코드 | Supervisor · 오류 분류 · 근거 유무 판정 모두 Python |
+| 2. 권한 · 규칙 판정은 코드 | 권한 · 오류 분류 · 근거 유무 판정은 Python. 라우팅은 LLM 의도 판단을 규칙 안전장치 위에 얹는다(값 검증 · 대체는 코드) |
 | 3. 근거 없으면 모른다고 답한다 | 컨설팅: 근거 판정(유사도 · 핵심어 포함률) 실패면 LLM 호출 없이 고정 응답 |
 | 4. 민감정보를 노출하지 않는다 | Guard 노드: 토큰 · 비밀번호 · 키 · 주민번호 · 휴대전화 · 카드번호 패턴과 `.env`의 실제 비밀 값을 응답 · 제안 값 · 출처에서 가림(이메일은 유지), 감사 로그의 질문 요약도 같은 처리 |
 | (전처리) | `guard.check_request`: 비밀 값 요구는 거절(route=guard), 승인 · 반려 · 해지 · 삭제 요청은 '직접 처리' 안내(route=guard), 제출 요청은 채움만 하고 '제출은 직접' 덧붙임 |
@@ -167,7 +177,8 @@ A2X Agent가 어떻게 동작해야 하는지 적는 기준 문서다. 무엇을
 
 ## 7. 포탈 연결
 
-- `POST /api/v1/agent/chat` — 입력 `{message, context: {page, asset_id?, transaction_id?}}` → 출력 `{route, rule, answer, sources[], form_suggestion?, actions[]}`.
+- `POST /api/v1/agent/chat` — 입력 `{message, context: {page, asset_id?, transaction_id?}, history[]}` → 출력 `{route, rule, answer, sources[], form_suggestion?, actions[], used_llm, guard_notes, trace[]}`.
+- `POST /api/v1/agent/chat/stream` — 같은 입력, SSE 응답(채팅 패널이 사용). 이벤트: `step`(실행 흐름 한 단계, 생기는 대로) · `answer`(쓰는 중인 답변 전체, 가드레일 가림 적용 · 끝 24자는 잠시 보류) · `done`(최종 결과 = `/chat` 응답) · `error`. 답변 글자는 답변이 곧 LLM 문장인 컨설팅만 보낸다(`llm.complete(stream_answer=True)`); 다른 Agent는 단계만 실시간, 답변은 `done`에서. 모델이 쓰다가 실패하면 `answer`를 빈 문자열로 다시 시작한다. 최종 답변은 항상 post_guard를 거친 `done` 값이다.
 - 대화 기록은 1차에 서버에 저장하지 않는다(확정). 화면이 최근 몇 턴을 함께 보낸다.
 - 실행 흐름(`trace`): 응답마다 단계 목록 `{seq, src, dst, label, detail, ok, ms}`을 돌려준다. 참여자 `user` · `guard` · `supervisor` · `agent:<route>` · `portal` · `rag` · `mcp` · `llm`. 자기 자신으로 가는 단계(src = dst)는 코드 판정(근거 판정 · 양식 판별 · 오류 분류 등). 화면은 채팅 옆에 시퀀스 다이어그램으로 보여 주고(답변마다 '흐름 보기', 다시 재생), 생략(LLM 키 없음 등)은 회색 점선, 실패 · 차단은 빨간색. 질문 미리보기는 가드레일과 같은 규칙으로 가린다.
 - 화면(T3-7): 채팅 패널이 현재 화면 · 선택한 자산(카탈로그 신청 창) · 트랜잭션을 context로 보낸다. 메시지가 자산을 하나로 특정하면 화면 문맥보다 우선한다. `form_suggestion`은 '양식에 채우기' 버튼으로 해당 양식(API 등록 · MCP 등록 · 카탈로그 구독 신청 창)에 채우고, 채운 섹션을 파란 테두리와 안내로 표시한다. 등록 양식의 'Agent로 채우기' 버튼은 패널을 열어 같은 요청을 보낸다. `actions`는 선택지(다시 묻기)와 화면 이동 버튼으로 보여 준다.
@@ -176,7 +187,7 @@ A2X Agent가 어떻게 동작해야 하는지 적는 기준 문서다. 무엇을
 ## 8. 평가
 
 - `tests/agent_queries.json`: 업무별 질문, 기대 라우팅, 가드레일 사례(제출 요청, 권한 밖 조회, 근거 없는 질문, 비밀 값 요구).
-- 목표: 라우팅 90% 이상, 가드레일 100%. 라우팅 · 가드레일은 LLM 없이 실행되는 단위 테스트로 검증한다.
+- 목표: 라우팅 90% 이상, 가드레일 100%. 규칙 라우팅 · LLM 판단 흐름(가짜 LLM) · 가드레일은 LLM 없이 실행되는 단위 테스트로, 실제 LLM 정확도는 `test_routing_eval.py`로 검증한다.
 
 ## 9. 디렉터리
 
@@ -186,9 +197,11 @@ A2X Agent가 어떻게 동작해야 하는지 적는 기준 문서다. 무엇을
 src/agents/
   graph.py            # LangGraph 그래프 조립(pre_guard → supervisor → 업무 Agent → post_guard)
   state.py            # AgentState · UserCtx · AgentResult
-  supervisor.py       # 규칙 라우팅
+  supervisor.py       # 라우팅(decide: LLM 판단 + 규칙 안전장치, route: 규칙)
+  intent.py           # LLM 의도 판단 · 이어지는 질문 다시 쓰기
+  prompts.py          # 의도 판단 시스템 프롬프트
   guard.py            # 요청 · 응답 가드레일
-  service.py · router.py · schemas.py   # 채팅 API(POST /api/v1/agent/chat) · 감사 로그
+  service.py · router.py · schemas.py   # 채팅 API(POST /api/v1/agent/chat, /chat/stream SSE) · 감사 로그
   consult/            # agent.py · prompts.py
   automation/         # agent.py (LLM 없음)
   devsupport/         # agent.py · prompts.py · templates.py(예시 코드 템플릿)

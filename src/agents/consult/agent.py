@@ -83,7 +83,7 @@ async def run(question: str, store: VectorStore, llm: LLMClient, master: MasterC
         evidence = "\n\n".join(f"[{s['no']}] ({s['doc']} › {s['section']})\n{h.text}" for s, h in zip(sources, top))
         try:
             content = f"[근거]\n{evidence}\n\n[질문]\n{question}"
-            r = await to_thread.run_sync(lambda: llm.complete([{"role": "user", "content": content}], system=SYSTEM, max_tokens=1500, effort="low"))
+            r = await to_thread.run_sync(lambda: llm.complete([{"role": "user", "content": content}], system=SYSTEM, max_tokens=1500, effort="low", stream_answer=True))
             return AgentResult(answer=r.text.strip(), sources=sources, actions=_guide_actions(question, top), used_tools=["rag.search"], used_llm=r.model)
         except LLMUnavailable:
             pass

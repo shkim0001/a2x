@@ -146,7 +146,7 @@ def test_trace_consult_flow(api):
     rag = r["trace"][3]
     assert rag["ms"] is not None and "최고 유사도" in rag["detail"]
     assert r["trace"][5]["label"] == "LLM 호출 생략" and not r["trace"][5]["ok"]  # 키 없음
-    assert "규칙 keywords:consult" in r["trace"][2]["detail"]
+    assert "판단 keywords:consult" in r["trace"][2]["detail"]
 
 
 def test_trace_automation_calls_portal_and_mcp(api):

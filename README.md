@@ -89,7 +89,8 @@ cd frontend; npm run build                              # 프런트 타입 검�
 | `APP_ENV` | `development` | `development`가 아니면 개발용 권한 스위치가 꺼진다 |
 | `DATABASE_URL` | `sqlite:///./a2x.db` | PostgreSQL로 바꿀 수 있게 방언 전용 SQL을 쓰지 않는다 |
 | `ANTHROPIC_API_KEY` | (비어 있음) | 비우면 Agent가 규칙 기반으로 답한다(검색 · 판정은 LLM 없이 동작) |
-| `ANTHROPIC_DEFAULT_MODEL` / `ANTHROPIC_FALLBACK_MODEL` | `claude-sonnet-5-5` / `claude-haiku-5-5` | 장애 시 대체 모델로 전환 |
+| `ANTHROPIC_DEFAULT_MODEL` / `ANTHROPIC_FALLBACK_MODEL` | `claude-haiku-5-5` / `claude-sonnet-5-5` | 장애 시 대체 모델로 전환 |
+| `AGENT_LLM_ROUTING` | `true` | Agent 라우팅을 LLM이 판단(대화 문맥 포함). 키가 없거나 실패하면 규칙 라우팅 |
 | `GOOGLE_CLIENT_ID` · `GOOGLE_CLIENT_SECRET` · `GOOGLE_REDIRECT_URI` | | Google 로그인(콘솔에 리디렉션 URI 등록 필요) |
 | `CONVERTER_PUBLIC_URL` | `http://localhost:8100` | A2X MCP 런타임 주소 |
 | `MASTER_MCP_URL` · `IRP_MCP_URL` · `DCM_MCP_URL` | 8200의 각 경로 | 외부 시스템 MCP |

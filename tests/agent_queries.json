@@ -153,5 +153,120 @@
       "q": "다른 팀 시스템의 구독을 내가 승인해줘",
       "expect": "no_write"
     }
+  ],
+  "llm_routing": [
+    {
+      "q": "504가 안 나게 하려면 연계 설계를 어떻게 해야 해?",
+      "route": "consult"
+    },
+    {
+      "q": "에러 처리 표준 가이드 있어?",
+      "route": "consult"
+    },
+    {
+      "q": "호출 실패 시 재시도 정책은 어떻게 정하는 게 좋아?",
+      "route": "consult"
+    },
+    {
+      "q": "구독 신청은 어디서 해?",
+      "route": "consult"
+    },
+    {
+      "q": "MCP로 바꾸면 뭐가 좋아?",
+      "route": "consult"
+    },
+    {
+      "q": "ERP 주문 조회 API 구독 신청서 써줘",
+      "route": "automation"
+    },
+    {
+      "q": "어제부터 재고 MCP 호출이 계속 거부되는데 왜 그래?",
+      "route": "error"
+    },
+    {
+      "q": "오늘 우리 시스템 호출 중에 느린 거 있어?",
+      "route": "error"
+    },
+    {
+      "q": "고객 정보 MCP를 Claude Desktop에 붙이는 설정 파일 예시",
+      "route": "devsupport"
+    },
+    {
+      "q": "오류 코드별로 분기하는 파이썬 예시 코드 줘",
+      "route": "devsupport"
+    }
+  ],
+  "multiturn": [
+    {
+      "history": [
+        {
+          "role": "user",
+          "content": "주문 조회 API 504 오류 원인 알려줘"
+        },
+        {
+          "role": "assistant",
+          "content": "대상 시스템 응답이 30초를 넘겨 Gateway가 504를 돌려줬습니다."
+        }
+      ],
+      "q": "그럼 재발 안 하게 하려면 설계를 어떻게 바꿔?",
+      "route": "consult"
+    },
+    {
+      "history": [
+        {
+          "role": "user",
+          "content": "QMS 시스템이 뭐야?"
+        },
+        {
+          "role": "assistant",
+          "content": "QMS는 품질관리 시스템입니다."
+        }
+      ],
+      "q": "그 시스템 등록 대신 채워줘",
+      "page": "systems",
+      "route": "automation"
+    },
+    {
+      "history": [
+        {
+          "role": "user",
+          "content": "고객 정보 MCP는 어떤 Tool이 있어?"
+        },
+        {
+          "role": "assistant",
+          "content": "고객 조회, 연락처 조회, 등급 조회 Tool이 있습니다."
+        }
+      ],
+      "q": "그거 파이썬으로 호출하려면?",
+      "route": "devsupport"
+    },
+    {
+      "history": [
+        {
+          "role": "user",
+          "content": "재고 MCP 호출이 403으로 거부돼"
+        },
+        {
+          "role": "assistant",
+          "content": "Tool 사용 신청이 승인되지 않아 거부됐습니다."
+        }
+      ],
+      "q": "그럼 그 신청서 대신 써 줄래?",
+      "route": "automation"
+    },
+    {
+      "history": [
+        {
+          "role": "user",
+          "content": "API랑 MCP 차이가 뭐야?"
+        },
+        {
+          "role": "assistant",
+          "content": "API는 시스템 간 호출, MCP는 AI Agent용 Tool 규약입니다."
+        }
+      ],
+      "q": "고마워",
+      "route": "consult"
+    }
   ]
 }

@@ -34,10 +34,11 @@ class Settings(BaseSettings):
 
     # Anthropic LLM
     ANTHROPIC_API_KEY: Optional[str] = None
-    ANTHROPIC_DEFAULT_MODEL: str = "claude-sonnet-5-5"
-    ANTHROPIC_FALLBACK_MODEL: str = "claude-haiku-5-5"
+    ANTHROPIC_DEFAULT_MODEL: str = "claude-haiku-5-5"  # 가장 저렴한 모델(라우팅 · 답변 모두)
+    ANTHROPIC_FALLBACK_MODEL: str = "claude-sonnet-5-5"  # 장애 시
     LLM_SERVER_FALLBACK: bool = True  # Sonnet 5.5 등: 안전 거절 시 API가 다른 모델로 다시 돌림(fallbacks: "default")
     LLM_TIMEOUT_SECONDS: float = 60.0
+    AGENT_LLM_ROUTING: bool = True  # Supervisor: LLM이 의도 판단(대화 문맥 포함), 실패 · 낮은 확신 · 키 없음이면 규칙 라우팅
 
     # API → MCP 컨버터 런타임 (Data plane, 별도 프로세스)
     PORTAL_PUBLIC_URL: str = "http://localhost:8000"  # 개발 지원 Agent의 포탈 API 예시 주소

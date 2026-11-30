@@ -202,6 +202,54 @@ export type ChatResponse = {
 export const agentChat = (message: string, context: ChatContext, history: ChatTurn[]) =>
   post<ChatResponse>("/agent/chat", { message, context, history });
 
+// 스트리밍(SSE, POST라 EventSource 대신 fetch 스트림으로 읽는다): step(처리 단계) · answer(쓰는 중인 답변) · done(최종) · error
+export type ChatStreamHandlers = { onStep?: (s: TraceStep) => void; onAnswer?: (text: string) => void };
+
+export async function agentChatStream(message: string, context: ChatContext, history: ChatTurn[], h: ChatStreamHandlers, signal?: AbortSignal): Promise<ChatResponse> {
+  const res = await fetch(BASE + "/agent/chat/stream", {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ message, context, history }),
+    signal,
+  });
+  if (!res.ok || !res.body) {
+    const data = await res.json().catch(() => ({}));
+    throw new ApiError(res.status, data.code ?? "error", typeof data.detail === "string" ? data.detail : `요청 실패 (${res.status})`);
+  }
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buf = "";
+  let final: ChatResponse | null = null;
+  const handle = (block: string) => {
+    let event = "message";
+    let data = "";
+    for (const line of block.split("\n")) {
+      if (line.startsWith("event: ")) event = line.slice(7).trim();
+      else if (line.startsWith("data: ")) data += line.slice(6);
+    }
+    if (!data) return;
+    const payload = JSON.parse(data);
+    if (event === "step") h.onStep?.(payload as TraceStep);
+    else if (event === "answer") h.onAnswer?.(payload.text as string);
+    else if (event === "done") final = payload as ChatResponse;
+    else if (event === "error") throw new ApiError(500, "agent_error", payload.detail ?? "요청을 처리하지 못했습니다.");
+  };
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (value) buf += decoder.decode(value, { stream: true });
+    let cut: number;
+    while ((cut = buf.indexOf("\n\n")) >= 0) {
+      handle(buf.slice(0, cut).replace(/\r/g, ""));
+      buf = buf.slice(cut + 2);
+    }
+    if (done) break;
+  }
+  if (buf.trim()) handle(buf.replace(/\r/g, ""));
+  if (!final) throw new ApiError(502, "stream_cut", "응답이 중간에 끊겼습니다. 다시 시도해 주세요.");
+  return final;
+}
+
 // ---------- 모니터링 (GET /monitoring/*) ----------
 
 export type SystemRef = { id: number | null; code: string; name: string };

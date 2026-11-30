@@ -5,7 +5,7 @@
   요청 자체가 잘못된 4xx(400 · 401 · 403 · 413 등)는 다른 모델도 똑같이 실패하므로 바로 오류를 낸다.
 - Claude Sonnet 5.5에는 서버 측 거절 대비(fallbacks: "default")를 켠다: 안전 분류기가 거절하면
   API가 같은 요청 안에서 다른 모델로 다시 돌린다. 그래도 거절이면 다음 모델(설정)로 넘어간다.
-- 규칙 판정은 이 계층을 쓰지 않는다(CLAUDE.md: 판정은 Python 코드, 설명 · 요약에만 LLM).
+- 권한 · 규칙 판정은 이 계층을 쓰지 않는다(CLAUDE.md: 판정은 Python 코드). 설명 · 요약 · Supervisor 의도 판단(규칙 안전장치 위)에만 LLM.
 """
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Any
 
-from src.shared import trace
+from src.shared import stream, trace
 from src.shared.config import settings
 
 log = logging.getLogger("a2x.llm")
@@ -85,18 +85,54 @@ class LLMClient:
         max_tokens: int = 4096,
         effort: str | None = None,
         cache_system: bool = True,
+        json_schema: dict[str, Any] | None = None,
+        label: str = "LLM 호출",
+        stream_answer: bool = False,
     ) -> LLMResult:
-        """설정된 모델을 차례로 시도해 텍스트 응답을 돌려준다. 호출 결과는 실행 흐름(trace)에 남긴다."""
-        with trace.span("llm", "LLM 호출") as s:
+        """설정된 모델을 차례로 시도해 텍스트 응답을 돌려준다. 호출 결과는 실행 흐름(trace)에 남긴다.
+
+        json_schema를 주면 구조화 출력(output_config.format)으로 그 스키마에 맞는 JSON 텍스트를 받는다.
+        stream_answer=True이고 스트리밍 응답 중이면(shared/stream) 글자 조각을 받는 대로 delta 이벤트로 보낸다.
+        이 결과가 곧 사용자에게 보일 답변일 때만 켠다(가드레일 가림은 받는 쪽이 한다).
+        """
+        streaming = stream_answer and not json_schema and stream.active()
+        with trace.span("llm", label) as s:
             try:
-                r = self._complete(messages, system, max_tokens, effort, cache_system)
+                r = self._complete(messages, system, max_tokens, effort, cache_system, json_schema, streaming)
             except LLMUnavailable as e:
                 s.ok, s.detail = False, f"응답 없음 → 규칙 기반 응답 ({e})"
                 raise
             s.detail = f"{r.model} · 입력 {r.input_tokens} · 출력 {r.output_tokens} 토큰" + (f" · {len(r.attempts)}번째 모델" if len(r.attempts) > 1 else "")
             return r
 
-    def _complete(self, messages, system, max_tokens, effort, cache_system) -> LLMResult:
+    def complete_json(self, messages: list[dict[str, Any]], schema: dict[str, Any], system: str | None = None, max_tokens: int = 400,
+                      effort: str | None = "low", label: str = "LLM 호출") -> tuple[dict[str, Any], LLMResult]:
+        """구조화 출력으로 JSON 객체를 받는다(분류 · 추출용). 읽지 못하면 LLMUnavailable(호출부는 규칙으로 대신한다)."""
+        import json
+
+        r = self.complete(messages, system=system, max_tokens=max_tokens, effort=effort, json_schema=schema, label=label)
+        try:
+            data = json.loads(r.text)
+        except ValueError as e:
+            raise LLMUnavailable(f"JSON 응답을 읽지 못했습니다({r.stop_reason})") from e
+        if not isinstance(data, dict):
+            raise LLMUnavailable("JSON 객체가 아닌 응답")
+        return data, r
+
+    def _stream_once(self, kwargs: dict[str, Any], server_fallback: bool, emitted: list[bool]) -> Any:
+        """스트리밍 호출: 글자 조각을 delta 이벤트로 보내고 완성된 메시지를 돌려준다."""
+        if server_fallback:
+            ctx = self.client.beta.messages.stream(betas=[SERVER_FALLBACK_BETA], fallbacks="default", **kwargs)
+        else:
+            ctx = self.client.messages.stream(**kwargs)
+        with ctx as s:
+            for text in s.text_stream:
+                if text:
+                    emitted[0] = True
+                    stream.emit("delta", {"text": text})
+            return s.get_final_message()
+
+    def _complete(self, messages, system, max_tokens, effort, cache_system, json_schema=None, streaming: bool = False) -> LLMResult:
         attempts: list[str] = []
         last: Exception | None = None
         t0 = time.perf_counter()
@@ -106,10 +142,19 @@ class LLMClient:
             kwargs: dict[str, Any] = {"model": model, "max_tokens": max_tokens, "messages": messages}
             if sys_param is not None:
                 kwargs["system"] = sys_param
+            output_config: dict[str, Any] = {}
             if effort:
-                kwargs["output_config"] = {"effort": effort}
+                output_config["effort"] = effort
+            if json_schema:
+                output_config["format"] = {"type": "json_schema", "schema": json_schema}
+            if output_config:
+                kwargs["output_config"] = output_config
+            server_fallback = self.server_fallback and model in SERVER_FALLBACK_MODELS
+            emitted = [False]  # 이 모델이 이미 글자를 보냈는가(다음 모델로 넘어가면 화면에 다시 시작을 알린다)
             try:
-                if self.server_fallback and model in SERVER_FALLBACK_MODELS:
+                if streaming:
+                    resp = self._stream_once(kwargs, server_fallback, emitted)
+                elif server_fallback:
                     resp = self.client.beta.messages.create(betas=[SERVER_FALLBACK_BETA], fallbacks="default", **kwargs)
                 else:
                     resp = self.client.messages.create(**kwargs)
@@ -121,12 +166,16 @@ class LLMClient:
                 attempts.append(f"{model}: {type(e).__name__}")
                 log.warning("LLM %s 실패(%s) → 다음 모델", model, type(e).__name__)
                 last = e
+                if emitted[0]:
+                    stream.emit("reset", {})
                 continue
 
             if resp.stop_reason == "refusal":
                 # 서버 측 대비까지 거절했다 → 설정의 다음 모델로
                 attempts.append(f"{model}: refusal")
                 last = None
+                if emitted[0]:
+                    stream.emit("reset", {})
                 continue
 
             text = "".join(b.text for b in resp.content if getattr(b, "type", "") == "text")
@@ -170,3 +219,15 @@ def get_llm() -> LLMClient:
 def note_skipped(reason: str = "API 키 없음 → 규칙 기반 응답") -> None:
     """LLM을 부르지 않고 넘어간 경우도 실행 흐름에 남긴다(화면에서 '왜 LLM이 안 나왔는지' 보이게)."""
     trace.step("llm", "LLM 호출 생략", reason, ok=False)
+
+
+def warm_up() -> None:
+    """서버 시작 시 백그라운드: SDK import와 클라이언트 생성만 미리 한다(API 호출 없음, 키가 없으면 건너뜀)."""
+    if not has_credentials():
+        return
+    t0 = time.perf_counter()
+    try:
+        _ = get_llm().client
+        log.info("LLM 클라이언트 준비 완료: %.1f초", time.perf_counter() - t0)
+    except Exception as e:  # noqa: BLE001 — 미리 불러오기는 선택 사항
+        log.warning("LLM 미리 불러오기 실패(첫 호출 때 다시 시도): %s", e)

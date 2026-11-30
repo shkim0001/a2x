@@ -1,7 +1,10 @@
-"""Supervisor: 규칙 기반 라우팅 (AGENTS.md 2.1). LLM을 쓰지 않는다 — 같은 입력이면 항상 같은 결과.
+"""Supervisor 라우팅 (AGENTS.md 2.1): LLM 의도 판단 + 규칙 안전장치.
 
-우선순위: 1) 명시 지정(/명령) 2) 화면 문맥 3) 키워드 점수 4) 기본값(컨설팅)
-결과에 일치한 규칙 이름을 남겨 재현 · 감사할 수 있게 한다.
+decide(): 1) 명시 지정(/명령) · 트랜잭션 문맥은 규칙으로 바로 결정
+          2) LLM 의도 판단(대화 기록 · 화면 문맥 포함, 이어지는 질문은 완전한 문장으로 다시 씀) — 확신도 high · medium이면 채택
+          3) LLM이 없거나 실패 · 확신도 low이면 규칙 라우팅(route)으로 대신한다
+route(): 규칙만 쓰는 결정적 라우팅. 우선순위 1) 명시 지정 2) 화면 문맥 3) 키워드 점수 4) 기본값(컨설팅)
+결과에 판단 근거(규칙 이름 또는 llm:intent(확신도))를 남겨 재현 · 감사할 수 있게 한다.
 """
 
 from __future__ import annotations
@@ -101,3 +104,27 @@ def route(message: str, page: str | None = None, transaction_id: str | None = No
 
     # 4) 기본값
     return RouteDecision("consult", "default", s, text)
+
+async def decide(message: str, page: str | None = None, transaction_id: str | None = None, history: list[dict[str, str]] | None = None,
+                 llm=None, asset_id: int | None = None) -> RouteDecision:
+    """LLM 의도 판단을 먼저 쓰고, 안 되면 규칙으로. 반환 message는 업무 Agent에 넘길 질문(이어지는 질문이면 완전한 문장)."""
+    from anyio import to_thread
+
+    from src.agents import intent
+    from src.shared.config import settings
+
+    rule = route(message, page=page, transaction_id=transaction_id)
+    if rule.rule.startswith(("command:", "context:transaction")):  # 사용자가 지정했거나 화면이 분명한 경우
+        return rule
+    if not settings.AGENT_LLM_ROUTING or llm is None or not getattr(llm, "available", False):
+        return rule
+
+    it = await to_thread.run_sync(lambda: intent.classify(llm, message.strip(), history, page, asset_id, transaction_id))
+    if it is not None and not history:  # 대화 기록이 없으면 다시 쓸 이유가 없다 — 원문을 그대로 넘긴다(고유명사 · 표현 보존)
+        it.standalone = rule.message or message.strip()
+    if it is None:  # LLM 실패 → 규칙
+        return RouteDecision(rule.route, f"fallback:{rule.rule}", rule.scores, rule.message)
+    if it.confidence == "low":  # 애매하면 다시 쓴 질문으로 규칙 판정
+        r2 = route(it.standalone, page=page, transaction_id=transaction_id)
+        return RouteDecision(r2.route, f"llm-low:{r2.rule}", r2.scores, it.standalone)
+    return RouteDecision(it.route, f"llm:intent({it.confidence})", rule.scores, it.standalone)

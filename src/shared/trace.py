@@ -13,6 +13,8 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import Any, Iterator
 
+from src.shared import stream
+
 _steps: ContextVar[list[dict[str, Any]] | None] = ContextVar("a2x_trace_steps", default=None)
 _actor: ContextVar[str] = ContextVar("a2x_trace_actor", default="agent")
 DETAIL_MAX = 160
@@ -46,8 +48,9 @@ def step(dst: str, label: str, detail: str = "", ok: bool = True, ms: int | None
     steps = _steps.get()
     if steps is None:
         return
-    steps.append({"seq": len(steps) + 1, "src": src or _actor.get(), "dst": dst, "label": label,
-                  "detail": detail[:DETAIL_MAX], "ok": ok, "ms": ms})
+    item = {"seq": len(steps) + 1, "src": src or _actor.get(), "dst": dst, "label": label, "detail": detail[:DETAIL_MAX], "ok": ok, "ms": ms}
+    steps.append(item)
+    stream.emit("step", item)  # 스트리밍 응답이면 화면에 바로 보낸다
 
 
 class Span:
