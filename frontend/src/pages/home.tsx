@@ -150,7 +150,7 @@ export function HomePage({ role, onNavigate, onAskAgent }: { role: Role; onNavig
           </div>
         </div>
 
-        <div className="grid grid-cols-[minmax(0,1fr)_28px_minmax(0,1fr)_28px_minmax(0,1fr)_28px_minmax(0,1fr)] items-stretch">
+        <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_28px_minmax(0,1fr)_28px_minmax(0,1fr)_28px_minmax(0,1fr)] lg:items-stretch lg:gap-0">
           {PHASES.map((ph, i) => (
             <PhaseWithArrow key={ph.no} last={i === PHASES.length - 1} color={ph.color}>
               <div className="flex h-full flex-col rounded-[22px] p-4" style={{ background: ph.tint }}>
@@ -194,9 +194,9 @@ export function HomePage({ role, onNavigate, onAskAgent }: { role: Role; onNavig
         </div>
 
         {/* A2X Agent 띠: 단계마다 Agent가 돕는 일 */}
-        <div className="mt-4 grid grid-cols-[minmax(0,1fr)_28px_minmax(0,1fr)_28px_minmax(0,1fr)_28px_minmax(0,1fr)] overflow-hidden rounded-[20px] bg-gradient-to-r from-[#2f6bff] via-[#7d5cf5] to-[#bf5af2] text-white">
+        <div className="mt-4 grid overflow-hidden lg:grid-cols-[minmax(0,1fr)_28px_minmax(0,1fr)_28px_minmax(0,1fr)_28px_minmax(0,1fr)] rounded-[20px] bg-gradient-to-r from-[#2f6bff] via-[#7d5cf5] to-[#bf5af2] text-white">
           {AGENT_HELP.map((h, i) => (
-            <div key={h.text} className={cn("flex items-center gap-2.5 px-4 py-3.5", i > 0 && "col-start-auto", i < AGENT_HELP.length - 1 && "col-span-2")}>
+            <div key={h.text} className={cn("flex items-center gap-2.5 px-4 py-3.5", i > 0 && "col-start-auto", i < AGENT_HELP.length - 1 && "lg:col-span-2")}>
               {i === 0 && (
                 <span className="mr-1 flex shrink-0 items-center gap-1.5 rounded-full bg-white/20 px-2.5 py-1 text-[12px] font-extrabold">
                   <Bot className="size-3.5" /> A2X Agent
@@ -271,7 +271,7 @@ function PhaseWithArrow({ children, last, color }: { children: ReactNode; last: 
     <>
       {children}
       {!last && (
-        <div className="relative flex items-center justify-center">
+        <div className="relative hidden items-center justify-center lg:flex">
           <div className="h-[2px] w-full bg-[repeating-linear-gradient(90deg,#c7c7cc_0_4px,transparent_4px_8px)]" />
           <span className="flow-x absolute top-1/2 left-0 size-2 -translate-y-1/2 rounded-full" style={{ background: color }} />
           <ArrowRight className="absolute size-4 text-[#8e8e93]" />

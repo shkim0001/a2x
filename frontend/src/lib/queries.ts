@@ -60,13 +60,16 @@ export const useConnections = () => useQuery({ queryKey: ["connections"], queryF
 export const useConvertPreview = (apiId: number | null) =>
   useQuery({ queryKey: ["convert-preview", apiId], queryFn: () => get<ToolSuggestion[]>(`/assets/${apiId}/convert/preview`), enabled: !!apiId });
 
-// 모니터링: 호출 로그는 계속 쌓이므로 1분마다 새로고친다
+// 모니터링: 호출 로그는 계속 쌓이므로 자동으로 새로고친다(기본 1분, 화면의 실시간 컨트롤이 주기를 바꾼다. false면 멈춤)
 // 기간: days(최근 N일, 끝은 지금) 또는 start · end("YYYY-MM-DDTHH:mm", KST)
-export const useCalls = (p: { kind?: "API" | "MCP"; status?: "success" | "failed"; q?: string; days?: number; start?: string; end?: string; page?: number; size?: number }) =>
+export const useCalls = (
+  p: { kind?: "API" | "MCP"; status?: "success" | "failed"; q?: string; days?: number; start?: string; end?: string; page?: number; size?: number },
+  refetchMs: number | false = 60_000,
+) =>
   useQuery({
     queryKey: ["calls", p],
     queryFn: () => get<CallPage>(`/monitoring/calls${qs(p)}`),
-    refetchInterval: 60_000,
+    refetchInterval: refetchMs,
     placeholderData: (prev) => prev, // 페이지를 넘길 때 이전 페이지를 잠깐 보여 깜빡임을 줄인다
   });
 
@@ -74,16 +77,22 @@ export const useCallDetail = (txId: string | null) =>
   useQuery({ queryKey: ["call", txId], queryFn: () => get<CallDetail>(`/monitoring/calls/${encodeURIComponent(txId!)}`), enabled: !!txId });
 
 // start · end: "YYYY-MM-DD"(월별은 그 날짜가 속한 달). 없으면 일별 최근 30일 · 월별 최근 12개월
-export const useCallStats = (unit: "daily" | "monthly", start?: string, end?: string) =>
+export const useCallStats = (unit: "daily" | "monthly", start?: string, end?: string, refetchMs: number | false = false) =>
   useQuery({
     queryKey: ["call-stats", unit, start, end],
     queryFn: () => get<StatRow[]>(`/monitoring/stats${qs({ unit, start, end })}`),
+    refetchInterval: refetchMs,
     placeholderData: (prev) => prev,
   });
 
-// 인스턴스 모니터링: 15초마다 자동 점검(auto=false면 멈춤). enabled=false면 부르지 않는다(일반 사용자)
-export const useInstances = (auto = true, enabled = true) =>
-  useQuery({ queryKey: ["instances"], queryFn: () => get<Instances>("/monitoring/instances"), refetchInterval: auto ? 15_000 : false, enabled });
+// 인스턴스 모니터링: 자동 점검(true = 15초, 숫자 = 그 주기(ms), false = 멈춤). enabled=false면 부르지 않는다(일반 사용자)
+export const useInstances = (auto: boolean | number = true, enabled = true) =>
+  useQuery({
+    queryKey: ["instances"],
+    queryFn: () => get<Instances>("/monitoring/instances"),
+    refetchInterval: auto === true ? 15_000 : auto === false || auto <= 0 ? false : auto,
+    enabled,
+  });
 
 export const useMonitoringSummary = () =>
   useQuery({ queryKey: ["monitoring-summary"], queryFn: () => get<MonitoringSummary>("/monitoring/summary"), refetchInterval: 60_000 });

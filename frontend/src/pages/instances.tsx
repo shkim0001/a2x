@@ -1,15 +1,15 @@
 // 모니터링 › 인스턴스 모니터링: A2X 구성요소(포탈 · Gateway · MCP 서버 · 외부 MCP · Agent · 운영 데이터)가 정상인지 한 화면에서 본다.
 // 판정은 서버(src/monitoring/health.py)가 하고, 화면은 상태를 색으로 보여 준다. 비정상은 맨 위 경보와 빨간 테두리로 바로 드러난다.
 import { useState } from "react";
-import { AlertTriangle, ArrowRight, CheckCircle2, CircleSlash, RefreshCw, XCircle } from "lucide-react";
+import { AlertTriangle, ArrowRight, CheckCircle2, CircleSlash, XCircle } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { get, type InstanceComponent, type InstanceGroup, type InstanceStatus, type Instances } from "@/lib/api";
 import { useInstances } from "@/lib/queries";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ErrorNote, Loading } from "@/components/feedback";
 import { cn } from "@/lib/utils";
+import { LIVE_OPTIONS, LiveRefresh, useLiveRefresh } from "@/components/live-refresh";
 
 const LABEL: Record<InstanceStatus, string> = { ok: "정상", warn: "주의", down: "비정상", off: "점검 제외" };
 const DOT: Record<InstanceStatus, string> = { ok: "bg-[#34c759]", warn: "bg-amber-400", down: "bg-red-500", off: "bg-[#c7c7cc]" };
@@ -42,8 +42,9 @@ function Pill({ s }: { s: InstanceStatus }) {
 const fmt = (iso: string) => new Date(iso).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 
 export function InstancesPage() {
-  const [auto, setAuto] = useState(true);
-  const q = useInstances(auto);
+  // 실시간 점검 주기(기본 15초). 서버가 점검 결과를 10초 캐시하므로 5초보다 짧게 두지 않는다
+  const live = useLiveRefresh(15_000);
+  const q = useInstances(live.ms);
   const qc = useQueryClient();
   const [checking, setChecking] = useState(false);
   // '지금 점검': 서버 캐시 없이 다시 점검
@@ -80,7 +81,7 @@ export function InstancesPage() {
               {d.status === "down" ? `비정상 ${d.counts.down}개 — 바로 확인이 필요합니다` : d.status === "warn" ? `주의 ${d.counts.warn}개` : "모든 구성요소 정상"}
             </p>
             <p className="text-[13px] text-muted-foreground">
-              마지막 점검 {fmt(d.checked_at)} · {auto ? "15초마다 자동 점검" : "자동 점검 꺼짐"} · 호스트 {d.host.name} ({d.host.os}, Python {d.host.python})
+              마지막 점검 {fmt(d.checked_at)} · {live.ms ? `${live.ms / 1000}초마다 자동 점검` : "자동 점검 꺼짐"} · 호스트 {d.host.name} ({d.host.os}, Python {d.host.python})
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -89,12 +90,9 @@ export function InstancesPage() {
                 <Dot s={s} /> {LABEL[s]} {d.counts[s]}
               </span>
             ))}
-            <label className="ml-1 flex items-center gap-1.5 text-[13px]">
-              <input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} /> 자동
-            </label>
-            <Button size="sm" variant="outline" onClick={recheck} disabled={checking}>
-              <RefreshCw className={cn(checking && "animate-spin")} /> 지금 점검
-            </Button>
+            {/* 새로고침 버튼 = 지금 점검(서버 캐시 없이 다시 점검) */}
+            <LiveRefresh ms={live.ms} onChange={live.setMs} onRefresh={recheck} fetching={checking || q.isFetching} updatedAt={q.dataUpdatedAt}
+              options={LIVE_OPTIONS.filter((o) => o.ms === 0 || o.ms >= 5_000)} className="ml-1" />
           </div>
           {bad.length > 0 && (
             <div className="flex w-full flex-wrap gap-1.5 border-t border-black/[0.05] pt-3">

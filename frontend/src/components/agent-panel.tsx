@@ -212,7 +212,7 @@ export function AgentPanel({
     {flowOn && flowSteps.length > 0 && (
       <AgentFlow key={flowIdx} steps={flowSteps} route={flowRoute} question={flowQuestion} onClose={() => setFlowOn(false)} />
     )}
-    <aside className="page-in fixed top-[100px] right-5 bottom-5 z-40 flex w-[390px] flex-col overflow-hidden rounded-[22px] bg-white/85 shadow-[0_24px_70px_rgb(0_0_0/0.14),0_0_0_1px_rgb(0_0_0/0.05)] backdrop-blur-xl">
+    <aside className="page-in fixed inset-0 z-50 flex w-full flex-col overflow-hidden bg-white/95 backdrop-blur-xl lg:inset-auto lg:top-[100px] lg:right-5 lg:bottom-5 lg:z-40 lg:w-[390px] lg:rounded-[22px] lg:bg-white/85 lg:shadow-[0_24px_70px_rgb(0_0_0/0.14),0_0_0_1px_rgb(0_0_0/0.05)]">
       <div className="flex h-16 shrink-0 items-center justify-between bg-gradient-to-r from-[#2f6bff] via-[#7d5cf5] to-[#bf5af2] px-5 text-white">
         <div className="flex items-center gap-2.5">
           <span className="grid size-8 place-items-center rounded-full bg-white/20"><Bot className="size-4.5" /></span>
@@ -224,7 +224,7 @@ export function AgentPanel({
         <div className="flex items-center gap-1">
           <button
             onClick={() => setFlowOn((v) => !v)}
-            className={cn("flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-bold", flowOn ? "bg-white text-[#5e3ce6]" : "text-white hover:bg-white/20")}
+            className={cn("hidden items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-bold lg:flex", flowOn ? "bg-white text-[#5e3ce6]" : "text-white hover:bg-white/20")}
             title="Agent 실행 흐름(모듈 간 호출) 보기"
           >
             <GitBranch className="size-3.5" /> 흐름
@@ -329,6 +329,7 @@ export function AgentPanel({
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && send(input)}
             placeholder="예: 어제 오류 원인 알려줘"
+            className="text-base lg:text-sm"
             disabled={busy}
           />
           <Button size="icon" onClick={() => send(input)} disabled={busy || !input.trim()} aria-label="보내기">

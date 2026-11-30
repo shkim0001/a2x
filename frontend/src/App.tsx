@@ -19,6 +19,8 @@ import {
   Server,
   ServerCog,
   MonitorCheck,
+  Menu,
+  X,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -113,6 +115,9 @@ export default function App() {
 }
 
 // Agent 양식 제안 → 해당 양식 화면
+// lg(1024px) 미만: 사이드바는 서랍, Agent 패널은 전체 화면
+const isNarrow = () => typeof window !== "undefined" && window.matchMedia("(max-width: 1023px)").matches;
+
 const FORM_PAGE: Record<FormSuggestion["form"], PageKey> = { api: "publish", mcp: "mcp-register", subscription: "catalog", system: "systems", server: "servers", system_servers: "systems" };
 
 // 라우터 라이브러리는 아직 승인 전이라 상태로 화면을 전환한다.
@@ -122,6 +127,7 @@ function Portal({ me }: { me: Me }) {
   // 역할은 서버가 계산한다: admin > 담당 시스템이 있으면 시스템 담당자 > 일반 사용자
   const role: Role = ROLE[me.effective_role];
   const [agentOpen, setAgentOpen] = useState(false);
+  const [navOpen, setNavOpen] = useState(false); // 모바일(lg 미만) 왼쪽 메뉴 서랍
   // Agent 연결: 화면 문맥(선택한 자산 · 트랜잭션), 양식 제안, 화면에서 보낸 질문
   const [focus, setFocus] = useState<AgentFocus>({});
   const [suggestion, setSuggestion] = useState<FormSuggestion | null>(null);
@@ -140,6 +146,7 @@ function Portal({ me }: { me: Me }) {
   const setPage = (k: PageKey) => {
     setPageRaw(k);
     setFocus({});
+    setNavOpen(false); // 모바일: 메뉴를 고르면 서랍을 닫는다
     const g = PAGES.find((p) => p.key === k)?.group;
     if (g)
       setCollapsed((c) => {
@@ -201,6 +208,7 @@ function Portal({ me }: { me: Me }) {
       apply: (s: FormSuggestion) => {
         setSuggestion(s);
         setPage(FORM_PAGE[s.form]); // 트리 펼침 포함
+        if (isNarrow()) setAgentOpen(false); // 모바일: 전체 화면 패널을 닫아 채워진 양식을 보여 준다
       },
       clear: clearSuggestion,
       editing,
@@ -220,6 +228,22 @@ function Portal({ me }: { me: Me }) {
     [focus, suggestion, clearSuggestion, editing, clearEdit, requesting, clearRequest],
   );
 
+  // 역할 표시(개발 환경이면 권한 스위치): 상단 사용자 칩과 모바일 서랍이 같이 쓴다
+  const roleControl = devSwitch ? (
+    <select
+      value={me.effective_role === "ADMIN" ? "ADMIN" : "USER"}
+      onChange={(e) => switchRole(e.target.value as StoredRole)}
+      title="개발용 권한 스위치(개발 환경에서만 보임). 시스템 담당자는 담당 시스템이 있으면 자동으로 됩니다."
+      aria-label="권한 바꾸기(개발용)"
+      className="-ml-0.5 cursor-pointer rounded bg-transparent text-[11px] text-[#5e3ce6] outline-none hover:bg-white"
+    >
+      <option value="USER">{me.effective_role === "MANAGER" ? ROLE.MANAGER : ROLE.USER}</option>
+      <option value="ADMIN">{ROLE.ADMIN}</option>
+    </select>
+  ) : (
+    <span className="block text-[11px] text-muted-foreground">{role}</span>
+  );
+
   return (
     <AgentBridgeContext.Provider value={bridge}>
     <div className="relative min-h-screen">
@@ -229,21 +253,26 @@ function Portal({ me }: { me: Me }) {
 
       {/* ===== 상단 바: 대메뉴 ===== */}
       <header className="sticky top-0 z-30 border-b border-black/[0.08] bg-white/70 backdrop-blur-xl backdrop-saturate-[1.8]">
-        <div className="flex h-[76px] items-center gap-5 px-5">
-          <button onClick={() => setPage("home")} className="group flex w-[244px] shrink-0 items-center gap-2.5" aria-label="A2X Portal 메인으로">
-            <img src="/favicon.svg" alt="" className="size-[34px] rounded-[10px] shadow-[0_6px_16px_rgb(47_107_255/0.35)] transition-transform duration-300 group-hover:rotate-[-6deg]" />
+        <div className="flex h-[60px] items-center gap-2 px-3 lg:h-[76px] lg:gap-5 lg:px-5">
+          {/* 모바일: 왼쪽 메뉴 서랍 열기 */}
+          <button onClick={() => setNavOpen(true)} className="grid size-9 shrink-0 place-items-center rounded-full hover:bg-black/5 lg:hidden" aria-label="메뉴 열기">
+            <Menu className="size-5" />
+          </button>
+          <button onClick={() => setPage("home")} className="group flex shrink-0 items-center gap-2.5 lg:w-[244px]" aria-label="A2X Portal 메인으로">
+            <img src="/favicon.svg" alt="" className="size-[30px] rounded-[10px] shadow-[0_6px_16px_rgb(47_107_255/0.35)] transition-transform duration-300 group-hover:rotate-[-6deg] lg:size-[34px]" />
             {/* 제목과 부제를 거의 붙여 한 덩어리로 보이게 한다 */}
             <span className="text-left">
-              <span className="flex items-baseline gap-1.5 text-[20px] leading-[20px] tracking-[-0.045em]">
+              <span className="flex items-baseline gap-1.5 text-[18px] leading-[20px] tracking-[-0.045em] lg:text-[20px]">
                 <b className="font-extrabold text-[#1d1d1f]">A2X</b>
                 <span className="font-medium text-[#6e6e73]">Portal</span>
               </span>
-              <small className="block text-[11.5px] leading-[13px] tracking-[-0.01em] text-muted-foreground">AI 연계 거버넌스</small>
+              <small className="hidden text-[11.5px] leading-[13px] tracking-[-0.01em] text-muted-foreground sm:block">AI 연계 거버넌스</small>
             </span>
           </button>
+          <div className="flex-1 lg:hidden" />
 
-          {/* 박스 없는 글자 메뉴: 선택된 메뉴만 진한 글자 + 파란 밑줄 */}
-          <nav className="flex h-full min-w-0 flex-1 items-stretch gap-1">
+          {/* 박스 없는 글자 메뉴: 선택된 메뉴만 진한 글자 + 파란 밑줄 (모바일은 서랍 메뉴로) */}
+          <nav className="hidden h-full min-w-0 flex-1 items-stretch gap-1 lg:flex">
             {GROUPS.filter((g) => pages.some((p) => p.group === g.key)).map((g) => {
               const on = g.key === group.key;
               return (
@@ -267,30 +296,17 @@ function Portal({ me }: { me: Me }) {
             })}
           </nav>
 
-          <div className="flex shrink-0 items-center gap-2.5">
-            <Button size="sm" variant={agentOpen ? "secondary" : "default"} onClick={() => setAgentOpen((v) => !v)} className="h-9">
-              <Bot /> Agent
+          <div className="flex shrink-0 items-center gap-2 lg:gap-2.5">
+            <Button size="sm" variant={agentOpen ? "secondary" : "default"} onClick={() => setAgentOpen((v) => !v)} className="h-9" aria-label="Agent">
+              <Bot /> <span className="hidden sm:inline">Agent</span>
             </Button>
             <div className="flex items-center gap-2 rounded-full bg-[#f0f0f2] py-1 pr-1 pl-1">
-              <div className="grid size-8 place-items-center rounded-full bg-gradient-to-br from-[#2f6bff] to-[#7d5cf5] text-[13px] font-bold text-white">
+              <div className="grid size-8 place-items-center rounded-full bg-gradient-to-br from-[#2f6bff] to-[#7d5cf5] text-[13px] font-bold text-white" title={`${me.user.name} · ${role}`}>
                 {me.user.name[0]}
               </div>
-              <span className="text-left leading-tight">
+              <span className="hidden text-left leading-tight md:block">
                 <span className="block text-[13px] font-bold">{me.user.name}</span>
-                {devSwitch ? (
-                  <select
-                    value={me.effective_role === "ADMIN" ? "ADMIN" : "USER"}
-                    onChange={(e) => switchRole(e.target.value as StoredRole)}
-                    title="개발용 권한 스위치(개발 환경에서만 보임). 시스템 담당자는 담당 시스템이 있으면 자동으로 됩니다."
-                    aria-label="권한 바꾸기(개발용)"
-                    className="-ml-0.5 cursor-pointer rounded bg-transparent text-[11px] text-[#5e3ce6] outline-none hover:bg-white"
-                  >
-                    <option value="USER">{me.effective_role === "MANAGER" ? ROLE.MANAGER : ROLE.USER}</option>
-                    <option value="ADMIN">{ROLE.ADMIN}</option>
-                  </select>
-                ) : (
-                  <span className="block text-[11px] text-muted-foreground">{role}</span>
-                )}
+                {roleControl}
               </span>
               <button onClick={logout} title="로그아웃" aria-label="로그아웃" className="ml-1 grid size-8 place-items-center rounded-full text-muted-foreground hover:bg-white hover:text-foreground">
                 <LogOut className="size-4" />
@@ -300,9 +316,30 @@ function Portal({ me }: { me: Me }) {
         </div>
       </header>
 
-      <div className={cn("relative z-10 flex gap-6 px-5 pt-6 pb-16 transition-[padding] duration-300", agentOpen && "pr-[420px]")}>
-        {/* ===== 왼쪽: 하위 메뉴 + 내 할 일 ===== */}
-        <aside className="sticky top-[100px] flex h-[calc(100vh-124px)] w-[244px] shrink-0 flex-col gap-4 overflow-y-auto [scrollbar-width:none]">
+      {/* 모바일: 서랍 뒤 어두운 배경(누르면 닫힘) */}
+      {navOpen && <div className="fixed inset-0 z-40 bg-black/30 backdrop-blur-[2px] lg:hidden" onClick={() => setNavOpen(false)} />}
+
+      <div className={cn("relative z-10 flex gap-6 px-3 pt-4 pb-16 transition-[padding] duration-300 lg:px-5 lg:pt-6", agentOpen && "lg:pr-[420px]")}>
+        {/* ===== 왼쪽: 하위 메뉴 + 내 할 일 (모바일은 왼쪽에서 밀려 나오는 서랍) ===== */}
+        <aside
+          className={cn(
+            "fixed inset-y-0 left-0 z-50 flex w-[288px] max-w-[85vw] shrink-0 flex-col gap-4 overflow-y-auto bg-[#f5f5f7] p-3 shadow-2xl transition-transform duration-300 [scrollbar-width:none]",
+            "lg:sticky lg:top-[100px] lg:z-auto lg:h-[calc(100vh-124px)] lg:w-[244px] lg:max-w-none lg:translate-x-0 lg:bg-transparent lg:p-0 lg:shadow-none",
+            navOpen ? "translate-x-0" : "-translate-x-full",
+          )}
+          aria-hidden={!navOpen && isNarrow() ? true : undefined}
+        >
+          {/* 모바일 서랍 머리: 사용자 · 닫기 */}
+          <div className="flex items-center gap-2.5 rounded-[22px] bg-white/90 p-3 lg:hidden">
+            <div className="grid size-9 place-items-center rounded-full bg-gradient-to-br from-[#2f6bff] to-[#7d5cf5] text-[14px] font-bold text-white">{me.user.name[0]}</div>
+            <div className="min-w-0 flex-1 leading-tight">
+              <span className="block truncate text-[14px] font-bold">{me.user.name}</span>
+              {roleControl}
+            </div>
+            <button onClick={() => setNavOpen(false)} className="grid size-9 place-items-center rounded-full hover:bg-black/5" aria-label="메뉴 닫기">
+              <X className="size-5" />
+            </button>
+          </div>
           {/* 전체 메뉴 트리: 대메뉴는 기본 펼침, 눌러서 접기 */}
           <nav className="rounded-[22px] bg-white/80 p-2.5 shadow-[0_20px_60px_rgb(0_0_0/0.05),0_0_0_1px_rgb(0_0_0/0.03)] backdrop-blur-xl">
             {GROUPS.filter((g) => pages.some((p) => p.group === g.key)).map((g) => {
@@ -406,8 +443,8 @@ function Portal({ me }: { me: Me }) {
                 </i>
                 {group.label} · {current.sub}
               </div>
-              <h2 className="font-display text-[40px] leading-[1.12] font-bold tracking-[-0.03em]">{current.label}</h2>
-              <p className="mt-2 text-[16.5px] text-[#3a3a3c]">{current.desc}</p>
+              <h2 className="font-display text-[28px] leading-[1.15] font-bold tracking-[-0.03em] lg:text-[40px] lg:leading-[1.12]">{current.label}</h2>
+              <p className="mt-2 text-[14.5px] text-[#3a3a3c] lg:text-[16.5px]">{current.desc}</p>
             </div>
 
             {current.key === "home" && <HomePage role={role} onNavigate={setPage} onAskAgent={() => setAgentOpen(true)} />}
@@ -438,7 +475,11 @@ function Portal({ me }: { me: Me }) {
           pendingAsk={pendingAsk}
           onAsked={() => setPendingAsk(null)}
           onApply={bridge.apply}
-          onNavigate={(k) => PAGES.some((p) => p.key === k) && setPage(k as PageKey)}
+          onNavigate={(k) => {
+            if (!PAGES.some((p) => p.key === k)) return;
+            setPage(k as PageKey);
+            if (isNarrow()) setAgentOpen(false); // 모바일: 전체 화면 패널을 닫고 그 화면을 보여 준다
+          }}
         />
       )}
     </div>

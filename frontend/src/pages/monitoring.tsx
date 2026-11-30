@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Bot } from "lucide-react";
 import type { Role } from "@/lib/sample-data";
 import type { CallRow, StatRow } from "@/lib/api";
@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/modal";
 import { CallFlow } from "@/components/call-flow";
 import { Pager } from "@/components/pager";
+import { LiveRefresh, useLiveRefresh } from "@/components/live-refresh";
 import { cn } from "@/lib/utils";
 
 // 모니터링 대메뉴의 하위 화면 3개: API 사용내역 / MCP 사용내역 / 호출 통계 (백엔드 /monitoring/*, 조회 범위는 서버가 판정)
@@ -88,10 +89,10 @@ function PeriodPicker({ value, onChange }: { value: Period; onChange: (p: Period
     <div className="flex flex-wrap items-center gap-2">
       <Tabs<Preset> value={value.preset} onChange={pick} items={PRESETS} />
       {value.preset === "custom" && (
-        <div className="flex items-center gap-1.5 text-sm">
-          <Input type="datetime-local" aria-label="조회 시작" className={cn("h-9 w-[230px]", bad && "ring-2 ring-red-400")} value={value.start} max={value.end || undefined} onChange={(e) => onChange({ ...value, start: e.target.value })} />
+        <div className="flex flex-wrap items-center gap-1.5 text-sm">
+          <Input type="datetime-local" aria-label="조회 시작" className={cn("h-9 w-full sm:w-[230px]", bad && "ring-2 ring-red-400")} value={value.start} max={value.end || undefined} onChange={(e) => onChange({ ...value, start: e.target.value })} />
           <span className="text-muted-foreground">~</span>
-          <Input type="datetime-local" aria-label="조회 종료" className={cn("h-9 w-[230px]", bad && "ring-2 ring-red-400")} value={value.end} min={value.start || undefined} onChange={(e) => onChange({ ...value, end: e.target.value })} />
+          <Input type="datetime-local" aria-label="조회 종료" className={cn("h-9 w-full sm:w-[230px]", bad && "ring-2 ring-red-400")} value={value.end} min={value.start || undefined} onChange={(e) => onChange({ ...value, end: e.target.value })} />
           {bad && <span className="text-xs text-red-600">종료가 시작보다 뒤여야 합니다</span>}
         </div>
       )}
@@ -112,7 +113,8 @@ function StatsView() {
   const [from, to] = range[unit];
   const asDate = (v: string) => (v ? (unit === "monthly" ? `${v}-01` : v) : undefined);
   const badRange = !!from && !!to && to < from;
-  const stats = useCallStats(unit, badRange ? undefined : asDate(from), badRange ? undefined : asDate(to));
+  const live = useLiveRefresh(30_000); // 통계는 집계라 30초면 충분
+  const stats = useCallStats(unit, badRange ? undefined : asDate(from), badRange ? undefined : asDate(to), live.interval);
   const setEdge = (i: 0 | 1, v: string) => setRange((r) => ({ ...r, [unit]: (i === 0 ? [v, r[unit][1]] : [r[unit][0], v]) as [string, string] }));
   const custom = !!from || !!to;
   const spanLabel = custom
@@ -142,10 +144,11 @@ function StatsView() {
       <div className="flex flex-wrap gap-3">
         <Tabs<Unit> value={unit} onChange={setUnit} items={[{ value: "daily", label: "일별" }, { value: "monthly", label: "월별" }]} />
         <Tabs<Kind> value={kind} onChange={setKind} items={[{ value: "all", label: "전체" }, { value: "api", label: "API" }, { value: "mcp", label: "MCP" }]} />
+        <LiveRefresh ms={live.ms} onChange={live.setMs} onRefresh={() => void stats.refetch()} fetching={stats.isFetching} updatedAt={stats.dataUpdatedAt} />
         <div className="flex items-center gap-1.5 text-sm">
-          <Input type={unit === "daily" ? "date" : "month"} aria-label="통계 시작" className={cn("h-9 w-[160px]", badRange && "ring-2 ring-red-400")} value={from} onChange={(e) => setEdge(0, e.target.value)} />
+          <Input type={unit === "daily" ? "date" : "month"} aria-label="통계 시작" className={cn("h-9 w-[140px] sm:w-[160px]", badRange && "ring-2 ring-red-400")} value={from} onChange={(e) => setEdge(0, e.target.value)} />
           <span className="text-muted-foreground">~</span>
-          <Input type={unit === "daily" ? "date" : "month"} aria-label="통계 종료" className={cn("h-9 w-[160px]", badRange && "ring-2 ring-red-400")} value={to} onChange={(e) => setEdge(1, e.target.value)} />
+          <Input type={unit === "daily" ? "date" : "month"} aria-label="통계 종료" className={cn("h-9 w-[140px] sm:w-[160px]", badRange && "ring-2 ring-red-400")} value={to} onChange={(e) => setEdge(1, e.target.value)} />
           {custom && <Button variant="ghost" size="sm" onClick={() => setRange((r) => ({ ...r, [unit]: ["", ""] }))}>기본 기간</Button>}
           {badRange && <span className="text-xs text-red-600">종료가 시작보다 뒤여야 합니다</span>}
         </div>
@@ -266,11 +269,31 @@ function UsageView({ kind, role }: { kind: "API" | "MCP"; role: Role }) {
   useEffect(() => {
     setPage(1);
   }, [kind, statusParam, query, size, period]);
-  const calls = useCalls({ kind, status: statusParam, q: query || undefined, ...range, page, size, ...(badPeriod ? { days: 7, start: undefined, end: undefined } : {}) });
+  // 실시간 새로고침(기본 5초): 로그가 쌓이는 대로 목록 · 건수를 다시 읽는다
+  const live = useLiveRefresh(5_000);
+  const calls = useCalls({ kind, status: statusParam, q: query || undefined, ...range, page, size, ...(badPeriod ? { days: 7, start: undefined, end: undefined } : {}) }, live.interval);
   const rows: CallRow[] = calls.data?.items ?? [];
   const total = calls.data?.total ?? 0;
   // 실패 건수는 기간 전체 기준(현재 페이지가 아니라)
-  const failed = useCalls({ kind, status: "failed", q: query || undefined, ...range, page: 1, size: 1, ...(badPeriod ? { days: 7, start: undefined, end: undefined } : {}) });
+  const failed = useCalls({ kind, status: "failed", q: query || undefined, ...range, page: 1, size: 1, ...(badPeriod ? { days: 7, start: undefined, end: undefined } : {}) }, live.interval);
+  // 새로 쌓인 줄 잠깐 강조: 이전에 보던 목록에 없던 트랜잭션(필터를 바꿔 목록이 통째로 바뀐 경우는 제외)
+  const seen = useRef<Set<string> | null>(null);
+  const [fresh, setFresh] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    if (!calls.data) return;
+    const ids = calls.data.items.map((r) => r.tx_id);
+    const prev = seen.current;
+    seen.current = new Set(ids);
+    const added = prev ? ids.filter((id) => !prev.has(id)) : [];
+    if (!added.length || added.length === ids.length) return;
+    setFresh(new Set(added));
+    const t = setTimeout(() => setFresh(new Set()), 4000);
+    return () => clearTimeout(t);
+  }, [calls.data]);
+  const refreshNow = () => {
+    void calls.refetch();
+    void failed.refetch();
+  };
   // 연 트랜잭션은 Agent 문맥으로 넘긴다(오류 조치 Agent가 이 건을 진단)
   const { setFocus } = useAgentBridge();
   useEffect(() => {
@@ -294,7 +317,8 @@ function UsageView({ kind, role }: { kind: "API" | "MCP"; role: Role }) {
             onChange={setStatus}
             items={(["전체", "성공", "실패"] as StatusFilter[]).map((v) => ({ value: v, label: v }))}
           />
-          <SearchInput value={q} onChange={setQ} placeholder="이름, 시스템, URI, 코드" className="w-64" />
+          <SearchInput value={q} onChange={setQ} placeholder="이름, 시스템, URI, 코드" className="w-full sm:w-64" />
+          <LiveRefresh ms={live.ms} onChange={live.setMs} onRefresh={refreshNow} fetching={calls.isFetching} updatedAt={calls.dataUpdatedAt} />
         </div>
         <div className="w-full">
           <PeriodPicker value={period} onChange={setPeriod} />
@@ -323,7 +347,7 @@ function UsageView({ kind, role }: { kind: "API" | "MCP"; role: Role }) {
           </THead>
           <TBody>
             {rows.map((r) => (
-              <TR key={r.tx_id}>
+              <TR key={r.tx_id} className={cn("transition-colors duration-1000", fresh.has(r.tx_id) && "bg-[#e3f0ff]")}>
                 <TD>
                   <button onClick={() => setSelected(r.tx_id)} className="cursor-pointer" aria-label={`${r.tx_id} 상세 보기`}>
                     <Badge variant={r.success ? "success" : "danger"} className="hover:ring-2 hover:ring-ring/40">

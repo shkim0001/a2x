@@ -400,12 +400,12 @@ export function McpRegisterPage({ role }: { role: Role }) {
             )}
             {msg && <p className={cn("text-sm", msg.ok ? "text-[#1e8e3e]" : "text-[#d70015]")}>{msg.text}</p>}
 
-            <div className="space-y-1.5">
-              <div className="grid grid-cols-[1.3fr_2fr_90px_80px_auto] gap-2 px-1 text-xs text-muted-foreground">
+            <div className="space-y-1.5 overflow-x-auto pb-1">
+              <div className="grid min-w-[580px] grid-cols-[1.3fr_2fr_90px_80px_auto] gap-2 px-1 text-xs text-muted-foreground">
                 <span>Tool 이름</span><span>설명</span><span>구분</span><span>공개</span><span className="w-9" />
               </div>
               {tools.map((t, i) => (
-                <div key={i} className={cn("grid grid-cols-[1.3fr_2fr_90px_80px_auto] items-center gap-2", !t.exposed && "opacity-55")}>
+                <div key={i} className={cn("grid min-w-[580px] grid-cols-[1.3fr_2fr_90px_80px_auto] items-center gap-2", !t.exposed && "opacity-55")}>
                   <Input className="h-9 font-mono text-xs" value={t.name} onChange={(e) => upd(i, { name: e.target.value })} />
                   <Input className="h-9 text-xs" value={t.description} onChange={(e) => upd(i, { description: e.target.value })} />
                   <NativeSelect className="h-9 text-xs" value={t.kind} onChange={(e) => upd(i, { kind: e.target.value as Tool["kind"] })}>

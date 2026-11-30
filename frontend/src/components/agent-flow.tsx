@@ -59,7 +59,7 @@ export function AgentFlow({ steps, route, question, onClose }: { steps: TraceSte
   ] as const;
 
   return (
-    <aside className="page-in fixed top-[100px] right-[420px] bottom-5 z-40 flex w-[560px] flex-col overflow-hidden rounded-[22px] bg-white/95 shadow-[0_24px_70px_rgb(0_0_0/0.14),0_0_0_1px_rgb(0_0_0/0.05)] backdrop-blur-xl">
+    <aside className="page-in fixed top-[100px] right-[420px] bottom-5 z-40 hidden w-[560px] lg:flex flex-col overflow-hidden rounded-[22px] bg-white/95 shadow-[0_24px_70px_rgb(0_0_0/0.14),0_0_0_1px_rgb(0_0_0/0.05)] backdrop-blur-xl">
       <div className="flex shrink-0 items-start justify-between gap-3 border-b border-black/[0.06] px-5 py-3.5">
         <div className="min-w-0">
           <p className="font-display text-[17px] font-bold tracking-[-0.02em]">Agent 실행 흐름</p>

@@ -452,7 +452,7 @@ function SystemForm({ onDone, prefill, serverFill }: { onDone: (id?: number) => 
           </div>
           {serverNote && <AgentFilledNote s={serverNote} onClose={() => setServerNote(null)} />}
           {servers.map((s, i) => (
-            <div key={i} className="grid grid-cols-[1.3fr_1.2fr_0.7fr_0.8fr_1fr_auto] gap-2">
+            <div key={i} className="grid grid-cols-2 gap-2 rounded-xl p-2 ring-1 ring-black/[0.06] md:grid-cols-[1.3fr_1.2fr_0.7fr_0.8fr_1fr_auto] md:rounded-none md:p-0 md:ring-0">
               <Input placeholder="호스트명" value={s.hostname} onChange={(e) => upServer(i, "hostname", e.target.value)} />
               <Input placeholder="IP" value={s.ip} onChange={(e) => upServer(i, "ip", e.target.value)} />
               <Input placeholder="포트" inputMode="numeric" value={s.port} onChange={(e) => upServer(i, "port", e.target.value)} />

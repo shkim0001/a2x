@@ -438,12 +438,12 @@ export function ApiRegisterForm({ role }: { role: Role }) {
               />
             )}
 
-            <div className="space-y-1.5">
-              <div className="grid grid-cols-[1.6fr_0.9fr_0.5fr_2fr_auto] gap-2 px-1 text-xs text-muted-foreground">
+            <div className="space-y-1.5 overflow-x-auto pb-1">
+              <div className="grid min-w-[560px] grid-cols-[1.6fr_0.9fr_0.5fr_2fr_auto] gap-2 px-1 text-xs text-muted-foreground">
                 <span>필드명</span><span>타입</span><span>필수</span><span>설명</span><span className="w-9" />
               </div>
               {layouts[target].map((f, i) => (
-                <div key={i} className="grid grid-cols-[1.6fr_0.9fr_0.5fr_2fr_auto] items-center gap-2">
+                <div key={i} className="grid min-w-[560px] grid-cols-[1.6fr_0.9fr_0.5fr_2fr_auto] items-center gap-2">
                   <Input className="h-8 font-mono text-xs" value={f.name} onChange={(e) => updField(i, { name: e.target.value })} />
                   <NativeSelect className="h-8 text-xs" value={f.type} onChange={(e) => updField(i, { type: e.target.value })}>
                     {["string", "integer", "number", "boolean", "object", "array", "null"].map((t) => <option key={t}>{t}</option>)}
@@ -490,12 +490,12 @@ export function ApiRegisterForm({ role }: { role: Role }) {
               </Lbl>
             </div>
 
-            <div className="space-y-1.5">
-              <div className="grid grid-cols-[110px_1.5fr_1.5fr_auto] gap-2 px-1 text-xs text-muted-foreground">
+            <div className="space-y-1.5 overflow-x-auto pb-1">
+              <div className="grid min-w-[520px] grid-cols-[110px_1.5fr_1.5fr_auto] gap-2 px-1 text-xs text-muted-foreground">
                 <span>메소드</span><span>URL 패턴</span><span>설명</span><span className="w-9" />
               </div>
               {resources.map((r, i) => (
-                <div key={i} className="grid grid-cols-[110px_1.5fr_1.5fr_auto] gap-2">
+                <div key={i} className="grid min-w-[520px] grid-cols-[110px_1.5fr_1.5fr_auto] gap-2">
                   <NativeSelect value={r.method} onChange={(e) => setResources(resources.map((x, j) => (j === i ? { ...x, method: e.target.value as HttpMethod } : x)))}>
                     {METHODS.map((m) => <option key={m}>{m}</option>)}
                   </NativeSelect>
