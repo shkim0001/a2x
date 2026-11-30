@@ -258,6 +258,7 @@
 ## 2026-11-30
 
 1. **제안서를 서비스 첫 화면으로, 포탈 바로가기 버튼** — 사용자 요청. 제안서 표지 '발표 시작하기' 옆에 'A2X 포탈 바로가기'(`/portal/`) 추가. Vite 개발 서버 미들웨어(`frontend/vite.config.ts`)로 `/` → `proposal/index.html`(파비콘은 `/proposal/`, 스티커는 `/stickers/`), `/portal/` → React 포탈. 로그아웃 이동 · `FRONTEND_URL` 기본값(Google 로그인 후 복귀)을 `/portal/`로 변경, start.bat 안내 갱신.
+2. **Cloudflare 배포 빈 화면 원인 · 정적 빌드 구성** — 배포본이 빌드 전 `frontend/index.html`(`/src/main.tsx`)이라 빈 화면. 빌드에도 `/` 제안서 · `/portal/` 포탈이 되게 Vite 플러그인 `closeBundle` 추가, `frontend/wrangler.jsonc`(이름 a2x, `dist`만 올림) 추가. 포탈 API(FastAPI)는 배포되지 않아 포탈 로그인은 동작하지 않음.
 
 ### 남은 결정
 - 시연 연결 방식: SwingKid(외부 주소)에서 로컬 A2X 런타임(8100)에 접속할 방법. 터널 등으로 공개하면 `X-A2X-User`를 인증 없이 믿는 현재 구조라 인증 보강이 먼저 필요
@@ -279,6 +280,6 @@
 - 사용내역 보관 기간과 요청 · 응답 본문 저장 여부 (개인정보 · 용량)
 - 업무 프로세스 분류 체계 확정 (현재 샘플 9개)
 - 포탈 기능 목록 재정리 (샘플 페이지 기준으로 논의 중)
-- 운영 빌드(dist) 배포 시 제안서 · 포탈 경로 구성(현재 `/` 제안서 · `/portal/` 분리는 Vite 개발 서버에서만)
+- 공개 배포에서 포탈 백엔드(FastAPI · MCP 런타임)를 어디에 띄울지(현재 Cloudflare에는 정적 화면만)
 - 라우터 라이브러리 도입 여부 (예: React Router / TanStack Router)
 - SERVICE.md의 [작성 필요] 항목(대상 인원, 현재 방식, 규모, 성공 기준 수치)과 (제안) 항목 확정
