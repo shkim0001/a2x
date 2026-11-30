@@ -6,6 +6,7 @@ import { errText } from "@/lib/queries";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { IsoArt } from "@/components/iso-art";
+import { InstallButton } from "@/components/install-button";
 import { cn } from "@/lib/utils";
 
 type Mode = "login" | "signup";
@@ -146,9 +147,12 @@ export function LoginPage() {
             </>
           )}
 
-          <button type="button" onClick={() => { setMode(mode === "login" ? "signup" : "login"); setError(""); }} className="mt-4 text-[13.5px] font-bold text-primary">
-            {mode === "login" ? "계정이 없나요? 가입하기" : "이미 계정이 있나요? 로그인"}
-          </button>
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+            <button type="button" onClick={() => { setMode(mode === "login" ? "signup" : "login"); setError(""); }} className="text-[13.5px] font-bold text-primary">
+              {mode === "login" ? "계정이 없나요? 가입하기" : "이미 계정이 있나요? 로그인"}
+            </button>
+            <InstallButton />
+          </div>
 
           {mode === "login" && (
             <div className="mt-8 rounded-2xl bg-[#f5f6f8] p-4">

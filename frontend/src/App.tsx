@@ -32,6 +32,7 @@ import { useInstances, useMe, useMonitoringSummary, useSubscriptions, useSystems
 import { LoginPage } from "@/pages/login";
 import { Button } from "@/components/ui/button";
 import { AgentPanel } from "@/components/agent-panel";
+import { InstallButton } from "@/components/install-button";
 import { HomePage } from "@/pages/home";
 import { DashboardPage } from "@/pages/dashboard";
 import { SystemsPage } from "@/pages/systems";
@@ -297,6 +298,7 @@ function Portal({ me }: { me: Me }) {
           </nav>
 
           <div className="flex shrink-0 items-center gap-2 lg:gap-2.5">
+            <InstallButton compact />
             <Button size="sm" variant={agentOpen ? "secondary" : "default"} onClick={() => setAgentOpen((v) => !v)} className="h-9" aria-label="Agent">
               <Bot /> <span className="hidden sm:inline">Agent</span>
             </Button>
