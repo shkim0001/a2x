@@ -539,6 +539,9 @@
   .askgrid { display: grid; grid-template-columns: 440px 1fr; gap: 36px; margin-top: 22px; height: 410px; }
   .mascot { position: relative; border-radius: 26px; background: linear-gradient(180deg, #fff6ea, #fffdf9); overflow: hidden; }
   .mascot svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  /* 2페이지 직원: AI로 만든 동영상(고개 갸우뚱 · 물음표 포함, 자동 재생 · 음소거 · 반복). 카드 높이의 84%로 얼굴을 가운데에, 위쪽 빈 곳은 동영상 배경과 같은 주황으로 채우고 경계를 녹인다(좌우 끝 · 워터마크는 잘림) */
+  .mascot.has-vid { background: radial-gradient(120% 95% at 50% 72%, #f6d4ae 0%, #efab6e 45%, #e46d2d 92%); }
+  .mascot .mgif { position: absolute; left: 50%; bottom: 0; height: 84%; width: auto; transform: translateX(-50%); -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 9%); mask-image: linear-gradient(to bottom, transparent 0, #000 9%); }
   .mascot .who { position: absolute; left: 18px; top: 16px; z-index: 1; font-family: var(--sans); font-weight: 700; font-size: 12.5px; color: #b06d00; background: #fff3e0; padding: 4px 11px; border-radius: 980px; }
   .mascot .head { transform-box: view-box; transform-origin: 220px 262px; }
   .active .mascot .head { animation: tilt 3.6s ease-in-out infinite; }
@@ -1018,41 +1021,9 @@
       <h2 class="in d1">“우리 직원들이 Claude에서 <span class="grad">사내 데이터를 안전하게</span> 쓸 방법은 없을까?”</h2>
       <p class="sub in d2">한국 근로자 3명 중 2명(66.5%)이 생성형 AI를 쓰고<sup>1</sup>, 회사도 Claude를 공식 업무 도구로 정했습니다. 그런데 정작 사내 데이터는 AI에 닿지 못합니다.</p>
       <div class="askgrid">
-        <div class="mascot in d3">
+        <div class="mascot has-vid in d3">
           <span class="who">현업 직원 · 월요일 아침</span>
-          <svg viewBox="0 0 440 390" aria-label="고개를 갸우뚱하는 직원 캐릭터">
-            <circle cx="220" cy="215" r="160" fill="#ffecd2" opacity=".55"/>
-            <ellipse cx="220" cy="372" rx="118" ry="13" fill="rgb(0 0 0 / .07)"/>
-            <g class="torso">
-              <rect x="130" y="256" width="180" height="120" rx="64" fill="#5b8cff"/>
-              <path d="M196 262 L220 292 L244 262 Z" fill="#fff"/>
-              <ellipse cx="128" cy="330" rx="20" ry="27" fill="#4a7af0"/>
-              <ellipse cx="312" cy="330" rx="20" ry="27" fill="#4a7af0"/>
-              <path d="M198 268 L220 318 L242 268" fill="none" stroke="#ff9500" stroke-width="5" stroke-linecap="round"/>
-              <rect x="203" y="314" width="34" height="44" rx="6" fill="#fff" stroke="#e3e6ec"/>
-              <circle cx="220" cy="330" r="6" fill="#ffd2a8"/>
-              <rect x="210" y="341" width="20" height="4" rx="2" fill="#c7cfdd"/>
-              <rect x="213" y="348" width="14" height="3" rx="1.5" fill="#dfe4ec"/>
-            </g>
-            <g class="head">
-              <rect x="206" y="236" width="28" height="30" rx="10" fill="#f6cfaa"/>
-              <circle cx="220" cy="168" r="92" fill="#ffe0c2"/>
-              <path d="M128 166 C 126 98, 182 70, 224 72 C 274 72, 318 102, 312 162 C 292 128, 256 116, 222 118 C 186 118, 150 134, 128 166 Z" fill="#3b2f2a"/>
-              <path d="M222 74 C 214 48, 238 36, 246 52" fill="none" stroke="#3b2f2a" stroke-width="6" stroke-linecap="round"/>
-              <path d="M178 150 Q 192 140 206 146" fill="none" stroke="#3b2f2a" stroke-width="5" stroke-linecap="round"/>
-              <path d="M240 150 Q 254 152 266 150" fill="none" stroke="#3b2f2a" stroke-width="5" stroke-linecap="round"/>
-              <ellipse class="eye" cx="192" cy="176" rx="9" ry="12" fill="#1d1d1f"/>
-              <ellipse class="eye" cx="252" cy="176" rx="9" ry="12" fill="#1d1d1f"/>
-              <circle cx="195" cy="171" r="3" fill="#fff"/><circle cx="255" cy="171" r="3" fill="#fff"/>
-              <ellipse cx="170" cy="204" rx="15" ry="8" fill="#ffaaa5" opacity=".7"/>
-              <ellipse cx="274" cy="204" rx="15" ry="8" fill="#ffaaa5" opacity=".7"/>
-              <path d="M208 214 q6 -6 12 0 q6 6 12 0" fill="none" stroke="#7a4b3a" stroke-width="4" stroke-linecap="round"/>
-              <path d="M306 120 C 300 132, 300 142, 308 144 C 316 142, 314 132, 306 120 Z" fill="#9ad0ff"/>
-            </g>
-            <text class="q q1" x="330" y="96" font-size="70" fill="#ff9500">?</text>
-            <text class="q q2" x="376" y="150" font-size="42" fill="#ffb340">?</text>
-            <text class="q q3" x="78" y="110" font-size="50" fill="#7d5cf5">?</text>
-          </svg>
+          <video class="mgif" src="stickers/asker.mp4" autoplay muted loop playsinline preload="auto" aria-label="고개를 갸우뚱하는 직원"></video>
         </div>
         <div class="aichat in d4" id="askChat">
           <div class="bar"><i></i><i></i><i></i><span>외부 AI 채팅 · 예: Claude</span></div>
