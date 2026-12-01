@@ -3,7 +3,7 @@
 from fastapi import APIRouter
 
 from src.agents import router as agents
-from src.auth import router as auth, users_router
+from src.auth import admin_router as admin_users, router as auth, users_router
 from src.catalog import layout_router, router as catalog
 from src.converter import router as converter
 from src.knowledge import router as knowledge
@@ -12,7 +12,7 @@ from src.subscriptions import router as subscriptions
 from src.systems import router as systems
 
 api_router = APIRouter()
-for module in (auth, users_router, systems, catalog, layout_router, subscriptions, converter, monitoring, knowledge, agents):
+for module in (auth, users_router, admin_users, systems, catalog, layout_router, subscriptions, converter, monitoring, knowledge, agents):
     api_router.include_router(module.router)
 
 

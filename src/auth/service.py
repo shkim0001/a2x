@@ -14,7 +14,7 @@ from src.auth.models import AuthProvider, AuthSession, Role, User
 from src.auth.repository import UserRepository
 from src.auth.security import BCRYPT_MAX_BYTES, DUMMY_HASH, hash_password, hash_token, new_token, verify_password
 from src.shared.config import dev_role_switch_enabled, settings
-from src.shared.errors import Conflict, Forbidden, Invalid, Unauthorized
+from src.shared.errors import Conflict, Forbidden, Invalid, NotFound, Unauthorized
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 MIN_PASSWORD = 8
@@ -114,3 +114,63 @@ def switch_role_dev(db: Session, user: User, role: Role) -> User:
 def search_users(db: Session, user: User, q: str | None, limit: int = 20) -> list[User]:
     """담당자 지정용 사용자 검색(이름 · 이메일만). 누구나 시스템을 등록하며 추가 담당자를 고르므로 로그인한 사용자 모두에게 연다."""
     return UserRepository(db).search(q, limit)
+
+
+# ---------- 사용자 관리 (admin) ----------
+
+
+def _utc(dt: datetime | None) -> datetime | None:
+    """SQLite는 시간대 없이 돌려준다 — 저장 규칙(UTC)대로 붙여서 내보낸다(화면이 KST로 바꿔 보여 줌)."""
+    return dt.replace(tzinfo=timezone.utc) if dt is not None and dt.tzinfo is None else dt
+
+
+def _admin_row(user: User, me: User, managed: dict[int, int], logins: dict[int, datetime]) -> dict:
+    return {
+        "id": user.id, "name": user.name, "email": user.email, "role": user.role.value, "auth_provider": user.auth_provider.value,
+        "is_active": user.is_active, "created_at": _utc(user.created_at), "managed_systems": managed.get(user.id, 0),
+        "last_login_at": _utc(logins.get(user.id)), "is_me": user.id == me.id,
+    }
+
+
+def list_users_admin(db: Session, admin: User, q: str | None, role: Role | None, page: int, size: int) -> dict:
+    """사용자 관리 목록(admin만). 담당 시스템 수 · 마지막 로그인을 함께 돌려준다."""
+    from src.systems.repository import SystemRepository  # 도메인 방향: auth ← systems (호출 시점 import)
+
+    if admin.role != Role.ADMIN:
+        raise Forbidden("admin만 사용자를 관리할 수 있습니다.", "admin_only")
+    repo = UserRepository(db)
+    users, total = repo.admin_page(q, role, (page - 1) * size, size)
+    ids = [u.id for u in users]
+    managed, logins = SystemRepository(db).manager_counts(ids), repo.last_logins(ids)
+    return {"items": [_admin_row(u, admin, managed, logins) for u in users], "total": total, "admins": repo.count_admins()}
+
+
+def change_role(db: Session, admin: User, user_id: int, role: Role) -> dict:
+    """admin이 다른 사용자의 역할을 바꾼다(일반 ↔ admin). 감사 로그를 남긴다.
+
+    - 자기 자신의 admin은 내릴 수 없다(실수로 관리 권한을 잃지 않게).
+    - 사용 중인 마지막 admin은 내릴 수 없다.
+    - 사용 중지된 사용자는 admin으로 올릴 수 없다.
+    바뀐 역할은 다음 요청부터 바로 적용된다(요청마다 사용자를 다시 읽는다).
+    """
+    from src.systems.repository import SystemRepository
+
+    if admin.role != Role.ADMIN:
+        raise Forbidden("admin만 사용자 권한을 바꿀 수 있습니다.", "admin_only")
+    repo = UserRepository(db)
+    target = repo.get(user_id)
+    if target is None:
+        raise NotFound("사용자를 찾을 수 없습니다.", "user_not_found")
+    before = target.role
+    if before != role:
+        if role == Role.USER and target.id == admin.id:
+            raise Invalid("자기 자신의 admin 권한은 내릴 수 없습니다. 다른 admin에게 요청하세요.", "self_demote")
+        if role == Role.USER and target.is_active and repo.count_admins() <= 1:
+            raise Conflict("마지막 admin은 내릴 수 없습니다. 먼저 다른 사용자를 admin으로 올리세요.", "last_admin")
+        if role == Role.ADMIN and not target.is_active:
+            raise Invalid("사용 중지된 사용자는 admin으로 올릴 수 없습니다.", "inactive_user")
+        target.role = role
+        AuditRepository(db).record(admin.id, "user.role.change", "user", target.id, {"from": before.value, "to": role.value})
+        db.flush()
+    managed, logins = SystemRepository(db).manager_counts([target.id]), repo.last_logins([target.id])
+    return _admin_row(target, admin, managed, logins)

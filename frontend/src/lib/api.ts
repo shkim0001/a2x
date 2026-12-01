@@ -338,3 +338,19 @@ export async function uploadConsultDoc(file: File): Promise<ConsultDocOut> {
   if (!res.ok) throw new ApiError(res.status, body.code ?? "error", typeof body.detail === "string" ? body.detail : `업로드 실패 (${res.status})`);
   return body as ConsultDocOut;
 }
+
+// ---------- 관리 › 사용자 관리 (admin, /admin/users) ----------
+
+export type AdminUser = {
+  id: number;
+  name: string;
+  email: string;
+  role: StoredRole; // 저장 역할(USER · ADMIN). 시스템 담당자는 담당 시스템 수로 계산
+  auth_provider: "LOCAL" | "GOOGLE";
+  is_active: boolean;
+  created_at: string;
+  managed_systems: number;
+  last_login_at: string | null;
+  is_me: boolean;
+};
+export type AdminUserPage = { items: AdminUser[]; total: number; admins: number };

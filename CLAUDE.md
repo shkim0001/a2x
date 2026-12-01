@@ -93,7 +93,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 |---|---|---|
 | `src/main.py` · `api.py` · `models.py` · `seed.py` | 조립(composition root) | 앱 생성 · `/api/v1` 라우터 모음 · 전체 모델 등록 · 개발용 샘플 데이터. 도메인 로직을 두지 않는다 |
 | `src/shared/` | 공용 유틸리티 | `config.py`(설정 · 루트 경로) · `errors.py`(서비스 오류) · `llm.py`(LLM 클라이언트, 모델 전환) · `trace.py`(실행 흐름 기록) · `schema.py`(스키마 기반 클래스) · `db/`(Base · 세션 · 저장소 기반 클래스). **도메인 코드를 import하지 않는다** |
-| `src/auth/` | 인증 | 사용자 · 로그인 세션 모델, 자체 가입 · 로그인, Google 로그인(`google.py`), 비밀번호 해시(`security.py`), 현재 사용자 확인(`deps.py`), 사용자 검색(`users_router.py`, 담당자 지정용 · 로그인한 사용자 누구나, 이름 · 이메일만) |
+| `src/auth/` | 인증 | 사용자 · 로그인 세션 모델, 자체 가입 · 로그인, Google 로그인(`google.py`), 비밀번호 해시(`security.py`), 현재 사용자 확인(`deps.py`), 사용자 검색(`users_router.py`, 담당자 지정용 · 로그인한 사용자 누구나, 이름 · 이메일만) · 사용자 관리(`admin_router.py`, admin만: 목록 · 일반 ↔ admin 역할 변경, 자기 자신 · 마지막 admin은 내릴 수 없음, 감사 로그 `user.role.change`) |
 | `src/systems/` | 기준정보 | 시스템 · 담당자 · 서버, 역할 · 담당자 권한 판정(`access.py`) |
 | `src/catalog/` | 카탈로그 | API · MCP 자산 등록 · 수정 · 진행상태(저장→승인→스테이지→운영) · 노출 범위, 레이아웃 가져오기(`layout_excel.py`, `layout_router.py`) |
 | `src/subscriptions/` | 구독 | 2단계 구독(시스템 구독 · 사용자 Tool 신청) · 승인 · 해지, 호출 시점 권한 판정(`is_tool_permitted`) |

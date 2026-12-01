@@ -20,6 +20,7 @@ import {
   type ToolSuggestion,
   type UserBrief,
   type Instances,
+  type AdminUserPage,
 } from "./api";
 
 export function useMe() {
@@ -104,6 +105,10 @@ export const useUsers = (q: string, enabled = true) =>
   useQuery({ queryKey: ["users", q], queryFn: () => get<UserBrief[]>(`/users${qs({ q, limit: 20 })}`), enabled, staleTime: 30_000 });
 
 /** 변경 작업: 성공하면 목록 데이터를 새로고친다. */
+// 관리 › 사용자 관리(admin): 이름 · 이메일 검색, 역할 필터, 페이지
+export const useAdminUsers = (p: { q?: string; role?: "USER" | "ADMIN"; page: number; size: number }) =>
+  useQuery({ queryKey: ["admin-users", p], queryFn: () => get<AdminUserPage>(`/admin/users${qs(p)}`), placeholderData: (prev) => prev });
+
 export function useAction<TArgs, TRes>(fn: (args: TArgs) => Promise<TRes>) {
   const qc = useQueryClient();
   return useMutation({

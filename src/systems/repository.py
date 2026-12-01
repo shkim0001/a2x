@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 
 from src.auth.models import User
 from src.shared.db.repository import _like, Repository
@@ -29,6 +29,15 @@ class SystemRepository(Repository[System]):
         if managed_by is not None:
             stmt = stmt.join(SystemManager).where(SystemManager.user_id == managed_by)
         return [*self.session.scalars(stmt.order_by(System.id)).unique()]
+
+    def manager_counts(self, user_ids: list[int]) -> dict[int, int]:
+        """사용자별 담당 시스템 수(사용자 관리 화면)."""
+        if not user_ids:
+            return {}
+        rows = self.session.execute(
+            select(SystemManager.user_id, func.count()).where(SystemManager.user_id.in_(user_ids)).group_by(SystemManager.user_id)
+        )
+        return {uid: n for uid, n in rows}
 
     def managed_ids(self, user_id: int) -> set[int]:
         return set(self.session.scalars(select(SystemManager.system_id).where(SystemManager.user_id == user_id)))

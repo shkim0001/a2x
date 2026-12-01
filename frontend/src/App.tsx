@@ -20,6 +20,7 @@ import {
   ServerCog,
   MonitorCheck,
   Menu,
+  UserCog,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -46,6 +47,7 @@ import { MyAccessPage } from "@/pages/my-access";
 import { ApiUsagePage, CallStatsPage, McpUsagePage } from "@/pages/monitoring";
 import { InstancesPage } from "@/pages/instances";
 import { DocsPage } from "@/pages/docs";
+import { UsersPage } from "@/pages/users";
 
 export type PageKey =
   | "home"
@@ -62,7 +64,8 @@ export type PageKey =
   | "usage-mcp"
   | "instances"
   | "stats"
-  | "docs";
+  | "docs"
+  | "users";
 
 type GroupKey = "home" | "master" | "register" | "access" | "monitoring" | "admin";
 
@@ -96,6 +99,7 @@ const PAGES: { key: PageKey; group: GroupKey; label: string; sub: string; desc: 
   { key: "stats", group: "monitoring", label: "호출 통계", sub: "일별 · 월별", desc: "일별 · 월별 API · MCP 호출량, 오류율, 평균 응답시간을 봅니다.", icon: BarChart3, roles: MANAGER },
   { key: "instances", group: "monitoring", label: "인스턴스 모니터링", sub: "구성요소 상태", desc: "포탈 · 권한 Gateway · MCP/API Gateway · MCP 서버 · 외부 MCP · Agent · 운영 데이터가 정상인지 봅니다. 비정상은 맨 위에 바로 표시됩니다.", icon: MonitorCheck, roles: MANAGER },
   { key: "docs", group: "admin", label: "컨설팅 문서", sub: "admin", desc: "컨설팅 Agent가 답변 근거로 쓰는 사내 문서를 관리합니다.", icon: FileText, roles: ["admin"] },
+  { key: "users", group: "admin", label: "사용자 관리", sub: "admin", desc: "사용자 목록을 보고 권한을 일반 ↔ admin으로 바꿉니다. 시스템 담당자는 담당 시스템이 있으면 자동으로 됩니다.", icon: UserCog, roles: ["admin"] },
 ];
 
 // 로그인 확인: 로그인 전에는 포탈을 보여주지 않는다
@@ -464,6 +468,7 @@ function Portal({ me }: { me: Me }) {
             {current.key === "stats" && <CallStatsPage />}
             {current.key === "instances" && <InstancesPage />}
             {current.key === "docs" && <DocsPage />}
+            {current.key === "users" && <UsersPage />}
           </div>
         </main>
       </div>
