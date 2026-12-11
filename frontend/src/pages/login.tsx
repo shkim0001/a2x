@@ -13,7 +13,7 @@ type Mode = "login" | "signup";
 
 // 개발용 시드 계정(비밀번호 공통). 운영 배포 시에는 이 안내를 빼야 한다.
 const DEMO = [
-  { email: "hong@example.com", label: "시스템 담당자 · 홍길동" },
+  { email: "shkim26@kaist.ac.kr", label: "admin · 김성환" },
   { email: "admin@example.com", label: "admin" },
   { email: "kim@example.com", label: "일반 사용자 · 김민수" },
 ];

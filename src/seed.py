@@ -55,6 +55,11 @@ USERS = [
     ("이기완", "lee.kiwan@example.com", Role.USER),
 ]
 
+# 로그인 화면 샘플 버튼용 계정. 이름이 시드 담당자(김성환)와 겹쳐 담당자 · 구독에서 이름으로 참조하지 않으므로 따로 둔다.
+EXTRA_USERS = [
+    ("김성환", "shkim26@kaist.ac.kr", Role.ADMIN),
+]
+
 B, A = SystemKind.BUSINESS, SystemKind.AGENT
 P, S, D = ServerEnv.PROD, ServerEnv.STAGE, ServerEnv.DEV
 
@@ -204,6 +209,7 @@ def seed(db: Session) -> dict[str, int]:
     pw_hash = hash_password(DEV_PASSWORD)  # bcrypt는 느려서 한 번만 계산해 함께 쓴다
     users = {name: User(name=name, email=email, role=role, password_hash=pw_hash) for name, email, role in USERS}
     db.add_all(users.values())
+    db.add_all(User(name=name, email=email, role=role, password_hash=pw_hash) for name, email, role in EXTRA_USERS)
     db.flush()
 
     systems: dict[str, System] = {}

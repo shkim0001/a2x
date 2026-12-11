@@ -314,3 +314,9 @@
 9. **Agent 방향 결정: 멀티턴 · 스트리밍 · LLM 라우팅** — 사용자 결정: Supervisor를 'LLM 의도 판단 + 규칙 안전장치'로 바꾼다(기존 '규칙 기반' 결정 변경). 순서는 라우팅+멀티턴(T3-8) → 스트리밍(T3-9).
 10. **기본 모델을 가장 저렴한 모델로** — 사용자 요청('제일 저렴한 haiku 4.5'). 확인 결과 Haiku 4.5($1/$5)보다 Haiku 5.5($0.10/$0.50)가 더 싸고, Haiku 4.5는 코드가 쓰는 `effort`를 받지 않아 오류가 나므로 기본 `claude-haiku-5-5`, 대체 `claude-sonnet-5-5`로(설정 기본값 · `.env.example` · CLAUDE.md · README, `.env`는 이미 같은 값).
 11. **T3-8 Supervisor LLM 의도 판단 + 멀티턴** — `agents/intent.py`(구조화 출력: route · confidence · standalone_question · reason, 최근 6턴 · 화면 문맥 입력) · `agents/prompts.py`, `supervisor.decide`(명령 · 트랜잭션 문맥은 규칙 → LLM high/medium 채택 → 실패 `fallback:` · low `llm-low:` 규칙). 이어지는 질문은 다시 쓴 문장을 업무 Agent에 넘김(대화 기록 없으면 원문). `LLMClient.complete_json`(output_config.format) 추가, 설정 `AGENT_LLM_ROUTING`. 테스트 `test_intent_routing.py`(가짜 LLM 13개), 실제 API 평가 `test_routing_eval.py`(`A2X_REAL_LLM=1`, `agent_queries.json`에 `llm_routing` 10 · `multiturn` 5 추가) — 44문장 규칙 93% → LLM 100%. 백엔드 260개 통과. AGENTS.md · CLAUDE.md · SERVICE.md · TASKS.md 갱신.
+
+## 2026-12-11
+
+1. **로그인 화면 샘플 계정 버튼 변경** — 사용자 요청. '시스템 담당자 · 홍길동' 버튼을 'admin · 김성환(shkim26@kaist.ac.kr)'으로 바꿈. 이 계정은 공통 비밀번호(a2x-demo-1234)가 아니라서 누르면 이메일만 채우고 비밀번호 칸으로 이동(`login.tsx`의 `ownPassword`).
+2. **김성환 계정 비밀번호를 공통 비밀번호로** — 사용자 요청. 로컬 DB(`a2x.db`)의 `shkim26@kaist.ac.kr` 비밀번호를 `a2x-demo-1234`로 바꾸고, 로그인 버튼을 다른 샘플처럼 바로 로그인으로 되돌림. 시드에는 없는 계정이라 `seed --reset` 후에는 다시 만들어야 함.
+3. **김성환 계정을 시드에 추가** — 사용자 요청. `src/seed.py`에 `EXTRA_USERS`(`shkim26@kaist.ac.kr`, admin, 공통 비밀번호)를 두어 `seed --reset` 후에도 로그인 버튼이 동작. 시드 담당자 김성환(`kim.seonghwan@example.com`)과 이름이 겹쳐 이름 참조 목록(`USERS`)과 분리.
